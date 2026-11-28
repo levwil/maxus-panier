@@ -1,0 +1,9 @@
+# Fichiers générés par PlatformIO
+.pio
+
+# Fichiers générés par les IDEs
+.idea
+
+# Back-ups locaux des fichiers
+*.BAK
+*.bak
