@@ -106,13 +106,18 @@ MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
 
 LiquidCrystal lcd(27, 26, 25, 24, 23, 22);
 
-/*
-Adafruit_SSD1306 display(
-    SCREEN_WIDTH,
-    SCREEN_HEIGHT,
-    &Wire,
-    -1
-);*/
+void displayMessage(const char* ligne1 = "", const char* ligne2 = "", const char* ligne3 = "", const char* ligne4 = "") {
+    lcd.begin(16,4);
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print(ligne1);
+    lcd.setCursor(0,1);
+    lcd.print(ligne2);
+    lcd.setCursor(0,2);
+    lcd.print(ligne3);
+    lcd.setCursor(0,3);
+    lcd.print(ligne4);
+}
 
 void bytesToHex(const uint8_t* data, size_t length, char* outBuffer) {
     static const char hexChars[] = "0123456789ABCDEF";
