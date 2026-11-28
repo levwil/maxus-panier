@@ -34,6 +34,9 @@ struct PuceProduit {
     byte uid[7];
 };
 
+/**
+ * Liste des rôles d'utilisateurs
+ */
 enum RoleUtilisateur {
     ADMINISTRATEUR,
     COMMIS
@@ -43,9 +46,9 @@ enum RoleUtilisateur {
  * Structure de données représentant une carte d'administrateur
  */
 struct CarteUtilisateurs {
-    const char* name;
-    const byte uid[7];
-    const RoleUtilisateur role;
+    char name[16];
+    byte uid[7];
+    RoleUtilisateur role;
 };
 
 /**
@@ -53,7 +56,11 @@ struct CarteUtilisateurs {
  */
 enum EtatProgramme {
     PRET,
-    ADMIN,
+    ACCUEIL_ADMIN,
+    MENU_ADMIN,
+    GESTION_UTILISATEUR_ATTENTE,
+    GESTION_UTILISATEUR_PRET,
+    MENU_COMMIS,
     PAIEMENT_ATTENTE,
     PAIEMENT_COURS,
     PAIEMENT_TERMINE
@@ -68,6 +75,8 @@ uint32_t totalPanier = 0;
 bool estNotificationAffichee = false;
 EtatProgramme etatDuProgramme = PRET;
 constexpr uint8_t PARAM_NB_MAX_UTILS = 16;
+CarteUtilisateurs* gestionUtilisateurSelectionne = nullptr;
+byte gestionUtilisateurUidNouveau[7] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 // -- Lecteur RFID --
 
@@ -84,7 +93,7 @@ const byte uidCartePaiement[7] = {
 };
 
 CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
-    {.name = "William Levesque", .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR}
+    {.name = {'W', 'i', 'l', 'l', 'i', 'a', 'm', ' ', 'L', '.'}, .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR}
 };
 int nbUtilisateurs = 1;
 
@@ -283,6 +292,42 @@ CarteUtilisateurs* trouverUtilisateur(const byte* uid, byte uidSize) {
     return nullptr;
 }
 
+void basculeRoleUtilisateur(CarteUtilisateurs* utilisateur) {
+    utilisateur->role = utilisateur->role == ADMINISTRATEUR ? COMMIS : ADMINISTRATEUR;
+}
+
+bool ajoutUtilisateur(const byte* uid, const RoleUtilisateur role) {
+    if (nbUtilisateurs >= PARAM_NB_MAX_UTILS)
+        return false;
+
+    CarteUtilisateurs& carte = cartesUtilisateurs[nbUtilisateurs];
+
+    memcpy(carte.uid, uid, sizeof(carte.uid));
+    carte.role = role;
+    strcpy(carte.name, "Utilisateur");
+
+    nbUtilisateurs++;
+
+    return true;
+}
+
+void supprimerUtilisateur() {
+    for (int i = 0; i < nbUtilisateurs; ++i) {
+        if (memcmp(cartesUtilisateurs[i].uid, gestionUtilisateurSelectionne->uid, 7) == 0) {
+
+            for (int j = i; j < nbUtilisateurs - 1; ++j) {
+                cartesUtilisateurs[j] = cartesUtilisateurs[j + 1];
+            }
+
+            nbUtilisateurs--;
+            cartesUtilisateurs[nbUtilisateurs] = {};
+            cartesUtilisateurs[nbUtilisateurs].role = COMMIS;
+
+            return;
+        }
+    }
+}
+
 /*
  * Fonction SETUP Arduino
  */
@@ -326,22 +371,116 @@ void loop() {
         Serial.println(key);
     }
 
-    // Menu administrateur - Annulation de la transaction
-    if (etatDuProgramme == ADMIN && key == '1') {
+    // Menu commis - Annulation de la transaction
+    if (etatDuProgramme == MENU_COMMIS && key == '1') {
         Serial.println("(admin) Réinitialisation");
         reinitialiser();
         return;
     }
 
-    // Menu administrateur - Sortie du menu administrateur
-    if (etatDuProgramme == ADMIN && key == 'C') {
+    // Menu commis - Sortie du menu administrateur
+    if (etatDuProgramme == MENU_COMMIS && key == 'C') {
         Serial.println("(admin) Déconnexion et sortie du panneau administrateur.");
         afficherEcranDefaut();
         return;
     }
 
-    // Menu administrateur - Bloquer tout action inattendue
-    if (etatDuProgramme == ADMIN) return;
+    // Menu commis - Bloquer tout action inattendue
+    if (etatDuProgramme == MENU_COMMIS) return;
+
+    // Accueil admin - Détection du prochain menu
+    if (etatDuProgramme == ACCUEIL_ADMIN) {
+        switch (key) {
+            case '1':
+                afficherMessageLCD(
+                    "Menu commis",
+                    "",
+                    "1 - Annuler txn.",
+                    "C - Sortie");
+
+                etatDuProgramme = MENU_COMMIS;
+                estNotificationAffichee = false;
+                break;
+
+            case '2':
+                afficherMessageLCD("", "", "1 - Gestion util.", "C - Sortie");
+                etatDuProgramme = MENU_ADMIN;
+                estNotificationAffichee = false;
+                break;
+
+            case 'C':
+                afficherEcranDefaut();
+                break;
+
+            default:
+                return;
+                break;
+        }
+    }
+
+    // Menu administrateur - Détection du prochain menu
+    if (etatDuProgramme == MENU_ADMIN) {
+        switch (key) {
+            case '1':
+                afficherMessageLCD(
+                    "Scannez une",
+                    "carte RDIF pour",
+                    "l'utilisateur...");
+                etatDuProgramme = GESTION_UTILISATEUR_ATTENTE;
+                break;
+
+            case 'C':
+                afficherEcranDefaut();
+                break;
+
+            default:
+                return;
+        }
+    }
+
+    // Menu de gestion d'un utilisateur prêt - Gestion des actions/prochain menu
+    if (etatDuProgramme == GESTION_UTILISATEUR_PRET) {
+        switch (key) {
+            case '1':
+                if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
+                    basculeRoleUtilisateur(gestionUtilisateurSelectionne);
+                } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
+                    return;
+                } else {
+                    ajoutUtilisateur(gestionUtilisateurUidNouveau, ADMINISTRATEUR);
+                }
+                gestionUtilisateurSelectionne = nullptr;
+                afficherEcranDefaut();
+                break;
+
+            case '2':
+                if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
+                    basculeRoleUtilisateur(gestionUtilisateurSelectionne);
+                } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
+                    return;
+                } else {
+                    ajoutUtilisateur(gestionUtilisateurUidNouveau, COMMIS);
+                }
+                gestionUtilisateurSelectionne = nullptr;
+                afficherEcranDefaut();
+                break;
+
+            case '3':
+                supprimerUtilisateur();
+                gestionUtilisateurSelectionne = nullptr;
+                afficherEcranDefaut();
+                break;
+
+            case 'C':
+                afficherEcranDefaut();
+                gestionUtilisateurSelectionne = nullptr;
+                break;
+
+            default:
+                return;
+                break;
+        }
+    }
 
     // Panier prêt - Démarrage du processus de paiement
     if (etatDuProgramme == PRET && key == 'B') {
@@ -446,17 +585,78 @@ void loop() {
     if (etatDuProgramme == PAIEMENT_ATTENTE || etatDuProgramme == PAIEMENT_COURS || etatDuProgramme == PAIEMENT_TERMINE)
         return;
 
+    CarteUtilisateurs* utilisateurScanne = trouverUtilisateur(uidDernierePuceLue, grandeurUidDernierePuceLue);
+
+    // Gestion utilisateur - Scan du badge de l'utilisateur
+    if (etatDuProgramme == GESTION_UTILISATEUR_ATTENTE) {
+        gestionUtilisateurSelectionne = utilisateurScanne;
+
+        if (gestionUtilisateurSelectionne != nullptr) {
+            if (gestionUtilisateurSelectionne->role == COMMIS) {
+                afficherMessageLCD(
+                    gestionUtilisateurSelectionne->name,
+                    "1 - Promouvoir  ",
+                    "3 - Supprimer   ",
+                    "C - Sortie      ");
+                etatDuProgramme = GESTION_UTILISATEUR_PRET;
+            } else if (gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
+                afficherMessageLCD(
+                    gestionUtilisateurSelectionne->name,
+                    "2 - Retrograder ",
+                    "3 - Supprimer   ",
+                    "C - Sortie      ");
+                etatDuProgramme = GESTION_UTILISATEUR_PRET;
+            } else {
+                afficherMessageLCD(
+                    gestionUtilisateurSelectionne->name,
+                    "Gestion imposs.",
+                    "",
+                    "Desole");
+                delay(2000);
+                afficherEcranDefaut();
+            }
+        } else {
+            memcpy(gestionUtilisateurUidNouveau, uidDernierePuceLue, 7);
+            afficherMessageLCD(
+                "Nouv. utilisateur",
+                "1 - Aj. admin.",
+                "2 - Aj. commis",
+                "C - Annuler");
+            etatDuProgramme = GESTION_UTILISATEUR_PRET;
+        }
+
+        return;
+    }
+
     // Panier prêt - Affichage du menu administrateur en présence de la carte d'accès
-    if (trouverUtilisateur(uidDernierePuceLue, grandeurUidDernierePuceLue) != nullptr) {
+    if (utilisateurScanne != nullptr) {
+        if (utilisateurScanne->role == COMMIS) {
+            afficherMessageLCD(
+                "Menu commis",
+                "",
+                "1 - Annuler txn.",
+                "C - Sortie");
 
-        afficherMessageLCD(
-            "Menu commis",
-            "",
-            "1 - Annuler txn.",
-            "C - Sortie");
+            etatDuProgramme = MENU_COMMIS;
+            estNotificationAffichee = false;
+        } else if (utilisateurScanne->role == ADMINISTRATEUR) {
+            afficherMessageLCD(
+                "",
+                "1 - Menu commis",
+                "2 - Menu admin.",
+                "C - Sortie");
 
-        etatDuProgramme = ADMIN;
-        estNotificationAffichee = false;
+            etatDuProgramme = ACCUEIL_ADMIN;
+            estNotificationAffichee = false;
+        } else {
+            afficherMessageLCD(
+                utilisateurScanne->name,
+                "                ",
+                "Aucun action    ",
+                "disponible...   ");
+
+            estNotificationAffichee = true;
+        }
 
         return;
     }
