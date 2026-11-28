@@ -34,12 +34,18 @@ struct PuceProduit {
     byte uid[7];
 };
 
+enum RoleUtilisateur {
+    ADMINISTRATEUR,
+    COMMIS
+};
+
 /**
  * Structure de données représentant une carte d'administrateur
  */
-struct CarteAdministrateur {
+struct CarteUtilisateurs {
     const char* name;
     const byte uid[7];
+    const RoleUtilisateur role;
 };
 
 /**
@@ -57,6 +63,12 @@ enum EtatProgramme {
  * Variables et constantes
  */
 
+// -- Configuration et état du logiciel --
+uint32_t totalPanier = 0;
+bool estNotificationAffichee = false;
+EtatProgramme etatDuProgramme = PRET;
+constexpr uint8_t PARAM_NB_MAX_UTILS = 16;
+
 // -- Lecteur RFID --
 
 constexpr uint8_t RFID_SS_PIN  = 48;
@@ -71,9 +83,10 @@ const byte uidCartePaiement[7] = {
     0x05, 0x80, 0xCF, 0x17, 0x6B, 0x53, 0x00
 };
 
-CarteAdministrateur cartesAdministrateur [] = {
-    {.name = "William Levesque", .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}}
+CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
+    {.name = "William Levesque", .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR}
 };
+int nbUtilisateurs = 1;
 
 Produit produits[] = {
     {.produit = FRAMBOISES, .name = "Framboises", .priceCents = 599, .count = 0},
@@ -132,12 +145,6 @@ constexpr uint8_t LCD_PIN_DATA1 = 24;
 constexpr uint8_t LCD_PIN_DATA2 = 23;
 constexpr uint8_t LCD_PIN_DATA3 = 22;
 LiquidCrystal lcd(27, 26, 25, 24, 23, 22);
-
-// -- État du logiciel --
-uint32_t totalPanier = 0;
-bool estNotificationAffichee = false;
-EtatProgramme etatDuProgramme = PRET;
-
 
 /*
  * Fonctions
@@ -259,15 +266,15 @@ Produit* trouverProduit(const byte* uid, byte uidSize) {
 }
 
 /**
- * Trouver et retourne les détails d'un carte administrateur selon le UID spécifié
+ * Trouver et retourne les détails d'un utilisateur selon le UID de badge spécifié
  * @param uid UID de la puce RFID
  * @param uidSize Grandeur du UID
- * @return La référence vers la carte administrateur
+ * @return La référence vers l'utilisateur dans la base de donnée
  */
-CarteAdministrateur* trouverAdmin(const byte* uid, byte uidSize) {
+CarteUtilisateurs* trouverUtilisateur(const byte* uid, byte uidSize) {
     if (uidSize != 7) return nullptr;
 
-    for (CarteAdministrateur& c : cartesAdministrateur) {
+    for (CarteUtilisateurs& c : cartesUtilisateurs) {
         if (memcmp(c.uid, uid, 7) == 0) {
             return &c;
         }
@@ -440,7 +447,7 @@ void loop() {
         return;
 
     // Panier prêt - Affichage du menu administrateur en présence de la carte d'accès
-    if (trouverAdmin(uidDernierePuceLue, grandeurUidDernierePuceLue) != nullptr) {
+    if (trouverUtilisateur(uidDernierePuceLue, grandeurUidDernierePuceLue) != nullptr) {
 
         afficherMessageLCD(
             "Menu commis",
