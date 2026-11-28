@@ -5,6 +5,9 @@
 #include "Keypad.h"
 #include "LiquidCrystal.h"
 
+/**
+ * Liste des types de produits
+ */
 enum TypeProduits {
     FRAMBOISES,
     POIRE,
@@ -13,6 +16,9 @@ enum TypeProduits {
     LAIT
 };
 
+/**
+ * Structure de données représentant un produit
+ */
 struct Produit {
     TypeProduits produit;
     const char* name;
@@ -20,16 +26,25 @@ struct Produit {
     int count;
 };
 
+/**
+ * Structure de données représentant une puce RFID d'un produit
+ */
 struct PuceProduit {
     TypeProduits produit;
     byte uid[7];
 };
 
+/**
+ * Structure de données représentant une carte d'administrateur
+ */
 struct CarteAdministrateur {
     const char* name;
     const byte uid[7];
 };
 
+/**
+ * Liste des états possibles du programme
+ */
 enum EtatProgramme {
     PRET,
     ADMIN,
@@ -38,20 +53,19 @@ enum EtatProgramme {
     PAIEMENT_TERMINE
 };
 
-// RC522 - SPI (Arduino Mega)
+/*
+ * Variables et constantes
+ */
+
+// -- Lecteur RFID --
+
 constexpr uint8_t RFID_SS_PIN  = 48;
 constexpr uint8_t RFID_RST_PIN = 49;
 constexpr uint8_t SPI_SCK_PIN  = 52;
 constexpr uint8_t SPI_MISO_PIN = 50;
 constexpr uint8_t SPI_MOSI_PIN = 51;
 
-char uidStringDernierePuceLue[30];
-byte uidDernierePuceLue[10];
-byte grandeurUidDernierePuceLue;
-unsigned long msDernierePuceLue = 0;
-uint32_t totalPanier = 0;
-bool estNotificationAffichee = false;
-EtatProgramme etatDuProgramme = PRET;
+MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
 
 // Remplacer par les AdminCards
 const byte uidCarteAdmin[7] = {
@@ -62,6 +76,9 @@ const byte uidCartePaiement[7] = {
     0x05, 0x80, 0xCF, 0x17, 0x6B, 0x53, 0x00
 };
 
+CarteAdministrateur cartesAdministrateur [] = {
+    {.name = "William Levesque", .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}}
+};
 
 Produit produits[] = {
     {.produit = FRAMBOISES, .name = "Framboises", .priceCents = 599, .count = 0},
@@ -84,11 +101,13 @@ PuceProduit pucesProduits [] = {
     {.produit = COKE, .uid = {0x04, 0xE5, 0x58, 0x5D, 0xB7, 0x2A, 0x81}},
     {.produit = LAIT, .uid = {0x04, 0x14, 0xD5, 0x5B, 0xB7, 0x2A, 0x81}}
 };
-CarteAdministrateur cartesAdministrateur [] = {
-    {.name = "William Levesque", .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}}
-};
 
-// Keypad
+char uidStringDernierePuceLue[30];
+byte uidDernierePuceLue[10];
+byte grandeurUidDernierePuceLue;
+unsigned long msDernierePuceLue = 0;
+
+// -- Clavier matriciel 4x4 --
 
 constexpr byte CLAVIER_NB_LGNS = 4;
 constexpr byte CLAVIER_NB_COLS = 4;
@@ -110,10 +129,32 @@ Keypad clavier = Keypad(
     CLAVIER_NB_COLS
 );
 
-MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
-
+// -- Affichage LCD 16x4 charactères --
+constexpr uint8_t LCD_PIN_RS = 27;
+constexpr uint8_t LCD_PIN_E = 26;
+constexpr uint8_t LCD_PIN_DATA0 = 25;
+constexpr uint8_t LCD_PIN_DATA1 = 24;
+constexpr uint8_t LCD_PIN_DATA2 = 23;
+constexpr uint8_t LCD_PIN_DATA3 = 22;
 LiquidCrystal lcd(27, 26, 25, 24, 23, 22);
 
+// -- État du logiciel --
+uint32_t totalPanier = 0;
+bool estNotificationAffichee = false;
+EtatProgramme etatDuProgramme = PRET;
+
+
+/*
+ * Fonctions
+ */
+
+/**
+ * Afficher un message sur l'écran LCD
+ * @param ligne1 Texte à afficher sur la première ligne du LCD
+ * @param ligne2 Texte à afficher sur la deuxième ligne du LCD
+ * @param ligne3 Texte à afficher sur la troisième ligne du LCD
+ * @param ligne4 Texte à afficher sur la quatrième ligne du LCD
+ */
 void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const char* ligne3 = "", const char* ligne4 = "") {
     lcd.begin(16,4);
     lcd.clear();
@@ -127,6 +168,11 @@ void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const 
     lcd.print(ligne4);
 }
 
+/**
+ * Réinitialiser le programme
+ *
+ * Vide le panier et retourne à l'écran d'accueil
+ */
 void reinitialiser() {
     for (Produit& p : produits) {
         p.count = 0;
@@ -144,6 +190,9 @@ void reinitialiser() {
     etatDuProgramme = PRET;
 }
 
+/**
+ * Afficher l'écran "prêt" avec le total du panier
+ */
 void afficherEcranDefaut() {
     char totalPanierStr[16];
 
@@ -160,6 +209,12 @@ void afficherEcranDefaut() {
     etatDuProgramme = PRET;
 }
 
+/**
+ * Convertir des bytes en format hexadécimal lisible à l'humain
+ * @param data Bytes originaux
+ * @param length Nombre de bytes
+ * @param outBuffer Référence vers le string de sortie
+ */
 void convertirBytesToHex(const uint8_t* data, size_t length, char* outBuffer) {
     static const char hexChars[] = "0123456789ABCDEF";
 
@@ -186,6 +241,12 @@ void convertirBytesToHex(const uint8_t* data, size_t length, char* outBuffer) {
     outBuffer[pos] = '\0';
 }
 
+/**
+ * Trouver et retourne un produit de la base de données selon le UID de la puce spécifié
+ * @param uid UID de la puce RFID
+ * @param uidSize Grandeur du UID
+ * @return La référence vers le produit dans la base de données
+ */
 Produit* trouverProduit(const byte* uid, byte uidSize) {
     if (uidSize != 7) return nullptr;
 
@@ -202,32 +263,42 @@ Produit* trouverProduit(const byte* uid, byte uidSize) {
     return nullptr;
 }
 
+/*
+ * Fonction SETUP Arduino
+ */
+
 void setup() {
+    // On attends le démarrage de l'Arduino et de sa sortie série
     Serial.begin(115200);
     delay(500);
 
-    // Keep the Mega in SPI master mode
+    // On active le SS de l'Arduino pour le protocole SPI
     pinMode(SS, OUTPUT);
     digitalWrite(SS, HIGH);
 
-    // Deselect RFID reader
+    // On désactive le SS du RFID pour démarrer
     pinMode(RFID_SS_PIN, OUTPUT);
     digitalWrite(RFID_SS_PIN, HIGH);
 
-    // Initialize hardware SPI (D50, D51, D52)
+    // Démarrage du protocole SPI
     SPIClass::begin();
 
+    // Initialisation du lecteur RFID
     rfid.PCD_Init();
     delay(100);
-
     rfid.PCD_DumpVersionToSerial();
 
+    // Initialisation de l'affichage LCD et premier message
     reinitialiser();
 }
 
+/*
+ * Fonction LOOP Arduino
+ */
 void loop() {
     unsigned long msActuel = millis();
 
+    // Obtention de la valeur actuelle du clavier
     char key = clavier.getKey();
 
     if (key != NO_KEY) {
@@ -235,20 +306,24 @@ void loop() {
         Serial.println(key);
     }
 
+    // Menu administrateur - Annulation de la transaction
     if (etatDuProgramme == ADMIN && key == '1') {
         Serial.println("(admin) Réinitialisation");
         reinitialiser();
         return;
     }
 
+    // Menu administrateur - Sortie du menu administrateur
     if (etatDuProgramme == ADMIN && key == 'C') {
         Serial.println("(admin) Déconnexion et sortie du panneau administrateur.");
         afficherEcranDefaut();
         return;
     }
 
+    // Menu administrateur - Bloquer tout action inattendue
     if (etatDuProgramme == ADMIN) return;
 
+    // Panier prêt - Démarrage du processus de paiement
     if (etatDuProgramme == PRET && key == 'B') {
         char totalPanierStr[16];
 
@@ -266,6 +341,7 @@ void loop() {
         estNotificationAffichee = false;
     }
 
+    // Paiement en attente - Annulation du paiement
     if (etatDuProgramme == PAIEMENT_ATTENTE && key == 'C') {
         lcd.begin(16,4);
         lcd.clear();
@@ -279,37 +355,21 @@ void loop() {
         afficherEcranDefaut();
     }
 
-    if (msActuel > msDernierePuceLue + 2000 && estNotificationAffichee) {
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Total panier :");
-        lcd.setCursor(0,1);
-        lcd.print(totalPanier / 100);
-        lcd.print(".");
+    // Retour au total du panier après 2 seconds de la dernière notification non bloquante
+    if (msActuel > msDernierePuceLue + 2000 && estNotificationAffichee)
+        afficherEcranDefaut();
 
-        if (totalPanier % 100 < 10)
-            lcd.print("0");
-
-        lcd.print(totalPanier % 100);
-        lcd.print(" $");
-
-        lcd.setCursor(0,3);
-        lcd.print("B - Paiement");
-        estNotificationAffichee = false;
-    }
-
-    // Check for a new card
+    // Lecture RFID - Détecter la présence d'une carte
     if (!rfid.PICC_IsNewCardPresent()) {
         return;
     }
 
-    // Read the card UID
+    // Lecture RFID - Lecture du UID
     if (!rfid.PICC_ReadCardSerial()) {
         return;
     }
 
-    // Debounce
+    // Lecture RFID - considérer la lecture comme invalide si elle est trop proche de la dernière
     if (msActuel - msDernierePuceLue < 100UL) {
         msDernierePuceLue = msActuel;
 
@@ -319,6 +379,7 @@ void loop() {
         return;
     }
 
+    // Lecture RFID - Stockage des valeurs de la carte
     memcpy(uidDernierePuceLue, rfid.uid.uidByte, rfid.uid.size);
     grandeurUidDernierePuceLue = rfid.uid.size;
 
@@ -330,10 +391,11 @@ void loop() {
 
     msDernierePuceLue = millis();
 
-    // Finish communication with the RFID tag
+    // Lecture RFID - Fin de la communication avec le lecteur
     rfid.PICC_HaltA();
     rfid.PCD_StopCrypto1();
 
+    // Paiement en attente - Fin du paiement si carte détectée
     if (etatDuProgramme == PAIEMENT_ATTENTE &&
         memcmp(uidDernierePuceLue, uidCartePaiement, 7) == 0) {
 
@@ -360,9 +422,11 @@ void loop() {
         return;
     }
 
+    // Paiement en attente - Blocage de toute action inattendue
     if (etatDuProgramme == PAIEMENT_ATTENTE || etatDuProgramme == PAIEMENT_COURS || etatDuProgramme == PAIEMENT_TERMINE)
         return;
 
+    // Panier prêt - Affichage du menu administrateur en présence de la carte d'accès
     if (grandeurUidDernierePuceLue == sizeof(uidCarteAdmin) &&
         memcmp(uidDernierePuceLue, uidCarteAdmin, sizeof(uidCarteAdmin)) == 0) {
 
@@ -378,12 +442,13 @@ void loop() {
         return;
     }
 
+    // Trouver le produit scannée
     Produit* produitScanne = trouverProduit(
         uidDernierePuceLue,
         grandeurUidDernierePuceLue
     );
 
-    // Unknown product
+    // Produit introuvable
     if (produitScanne == nullptr) {
         Serial.println(F("Tag scanné non-reconnu"));
         Serial.print(F("UID: "));
@@ -396,26 +461,20 @@ void loop() {
         return;
     }
 
-    // Increment product count
+    // Produit trouvé
     produitScanne->count++;
 
     char stringPrixProduit[32];
-
     snprintf(stringPrixProduit, sizeof(stringPrixProduit), "%lu @ %lu.%02lu $",
              static_cast<unsigned long>(produitScanne->count),
              (produitScanne->priceCents / 100),
              (produitScanne->priceCents % 100));
 
-    lcd.print(stringPrixProduit);
-
-    // Recalculate cart total
     totalPanier = 0;
-
     for (const Produit& p : produits) {
         totalPanier += p.count * p.priceCents;
     }
 
-    // Serial output
     Serial.print("Produit scannée : ");
     Serial.print(uidStringDernierePuceLue);
     Serial.print(" | ");
