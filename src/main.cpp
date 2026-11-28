@@ -67,11 +67,6 @@ constexpr uint8_t SPI_MOSI_PIN = 51;
 
 MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
 
-// Remplacer par les AdminCards
-const byte uidCarteAdmin[7] = {
-    0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90
-};
-
 const byte uidCartePaiement[7] = {
     0x05, 0x80, 0xCF, 0x17, 0x6B, 0x53, 0x00
 };
@@ -263,6 +258,24 @@ Produit* trouverProduit(const byte* uid, byte uidSize) {
     return nullptr;
 }
 
+/**
+ * Trouver et retourne les détails d'un carte administrateur selon le UID spécifié
+ * @param uid UID de la puce RFID
+ * @param uidSize Grandeur du UID
+ * @return La référence vers la carte administrateur
+ */
+CarteAdministrateur* trouverAdmin(const byte* uid, byte uidSize) {
+    if (uidSize != 7) return nullptr;
+
+    for (CarteAdministrateur& c : cartesAdministrateur) {
+        if (memcmp(c.uid, uid, 7) == 0) {
+            return &c;
+        }
+    }
+
+    return nullptr;
+}
+
 /*
  * Fonction SETUP Arduino
  */
@@ -427,8 +440,7 @@ void loop() {
         return;
 
     // Panier prêt - Affichage du menu administrateur en présence de la carte d'accès
-    if (grandeurUidDernierePuceLue == sizeof(uidCarteAdmin) &&
-        memcmp(uidDernierePuceLue, uidCarteAdmin, sizeof(uidCarteAdmin)) == 0) {
+    if (trouverAdmin(uidDernierePuceLue, grandeurUidDernierePuceLue) != nullptr) {
 
         afficherMessageLCD(
             "Menu commis",
