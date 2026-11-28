@@ -5,31 +5,6 @@
 #include "Keypad.h"
 #include "LiquidCrystal.h"
 
-// RC522 - SPI (Arduino Mega)
-constexpr uint8_t RFID_SS_PIN  = 48;
-constexpr uint8_t RFID_RST_PIN = 49;
-constexpr uint8_t SPI_SCK_PIN  = 52;
-constexpr uint8_t SPI_MISO_PIN = 50;
-constexpr uint8_t SPI_MOSI_PIN = 51;
-
-char lastUidRead[30];
-byte lastUidReadByte[10];
-byte lastUidReadSize;
-unsigned long lastUidReadTime = 0;
-uint32_t totalPanier = 0;
-bool isNotificationShown = false;
-bool isAdmin = false;
-bool isCheckout = false;
-
-// Remplacer par les AdminCards
-const byte busCard[7] = {
-    0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90
-};
-
-const byte creditCard[7] = {
-    0x05, 0x80, 0xCF, 0x17, 0x6B, 0x53, 0x00
-};
-
 enum Produits {
     FRAMBOISES,
     POIRE,
@@ -54,6 +29,39 @@ struct AdminCard {
     const char* name;
     const byte uid[7];
 };
+
+enum EtatProgramme {
+    PRET,
+    ADMIN,
+    PAIEMENT_ATTENTE,
+    PAIEMENT_COURS,
+    PAIEMENT_TERMINE
+};
+
+// RC522 - SPI (Arduino Mega)
+constexpr uint8_t RFID_SS_PIN  = 48;
+constexpr uint8_t RFID_RST_PIN = 49;
+constexpr uint8_t SPI_SCK_PIN  = 52;
+constexpr uint8_t SPI_MISO_PIN = 50;
+constexpr uint8_t SPI_MOSI_PIN = 51;
+
+char lastUidRead[30];
+byte lastUidReadByte[10];
+byte lastUidReadSize;
+unsigned long lastUidReadTime = 0;
+uint32_t totalPanier = 0;
+bool isNotificationShown = false;
+EtatProgramme etatDuProgramme = PRET;
+
+// Remplacer par les AdminCards
+const byte busCard[7] = {
+    0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90
+};
+
+const byte creditCard[7] = {
+    0x05, 0x80, 0xCF, 0x17, 0x6B, 0x53, 0x00
+};
+
 
 Product products[] = {
     {.produit = FRAMBOISES, .name = "Framboises", .priceCents = 599, .count = 0},
@@ -119,6 +127,39 @@ void displayMessage(const char* ligne1 = "", const char* ligne2 = "", const char
     lcd.print(ligne4);
 }
 
+void reinitialiser() {
+    for (Product& product : products) {
+        product.count = 0;
+    }
+
+    totalPanier = 0;
+
+    displayMessage(
+        "  Bienvenue au  ",
+        " Magasin Maxus! ",
+        "",
+        " Systeme pret.  ");
+
+    isNotificationShown = false;
+    etatDuProgramme = PRET;
+}
+
+void afficherEcranDefaut() {
+    char totalPanierStr[16];
+
+    snprintf(totalPanierStr, sizeof(totalPanierStr), "%lu.%02lu $",
+             totalPanier / 100,
+             totalPanier % 100);
+
+    displayMessage("Total panier :",
+        totalPanierStr,
+        "",
+        "B - Paiement");
+
+    isNotificationShown = false;
+    etatDuProgramme = PRET;
+}
+
 void bytesToHex(const uint8_t* data, size_t length, char* outBuffer) {
     static const char hexChars[] = "0123456789ABCDEF";
 
@@ -181,14 +222,7 @@ void setup() {
 
     rfid.PCD_DumpVersionToSerial();
 
-    Serial.println(F("Scan PICC to see UID, SAK, type, and data blocks..."));
-
-
-    // Display ver. 2
-    lcd.begin(16,4);
-    lcd.clear();
-    lcd.setCursor(0,0);
-    lcd.print("Attente d\'items");
+    reinitialiser();
 }
 
 void loop() {
@@ -197,85 +231,42 @@ void loop() {
     char key = keypad.getKey();
 
     if (key != NO_KEY) {
+        Serial.print("Touche appuyée au clavier :");
         Serial.println(key);
     }
 
-    if (isAdmin && key == '1') {
-
-        for (Product& product : products) {
-            product.count = 0;
-        }
-
-        totalPanier = 0;
-
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0, 0);
-        lcd.print("Panier supprime!");
-        lcd.setCursor(0,2);
-        lcd.print("Total panier :");
-        lcd.setCursor(0,3);
-        lcd.print("0.00 $");
-
-        isNotificationShown = true;
-        lastUidReadTime = currentMillis;
-
-        Serial.println(F("Panier supprime !"));
-
-        isAdmin=false;
-
+    if (etatDuProgramme == ADMIN && key == '1') {
+        Serial.println("(admin) Réinitialisation");
+        reinitialiser();
         return;
     }
 
-    if (isAdmin && key == 'C') {
-
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Total panier :");
-        lcd.setCursor(0,1);
-        lcd.print(totalPanier / 100);
-        lcd.print(".");
-
-        if (totalPanier % 100 < 10)
-            lcd.print("0");
-
-        lcd.print(totalPanier % 100);
-        lcd.print(" $");
-
-        isNotificationShown=false;
-        isAdmin = false;
-
+    if (etatDuProgramme == ADMIN && key == 'C') {
+        Serial.println("(admin) Déconnexion et sortie du panneau administrateur.");
+        afficherEcranDefaut();
         return;
     }
 
-    if (isAdmin) return;
+    if (etatDuProgramme == ADMIN) return;
 
-    if (key == 'B' && !isCheckout) {
-        isCheckout = true;
-        isNotificationShown=false;
+    if (etatDuProgramme == PRET && key == 'B') {
+        char totalPanierStr[16];
 
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Paiement");
-        lcd.setCursor(0,1);
-        lcd.print(totalPanier / 100);
-        lcd.print(".");
+        snprintf(totalPanierStr, sizeof(totalPanierStr), "%lu.%02lu $",
+                 totalPanier / 100,
+                 totalPanier % 100);
 
-        if (totalPanier % 100 < 10)
-            lcd.print("0");
+        displayMessage(
+            "Paiement",
+            totalPanierStr,
+            "",
+            "C - Annuler");
 
-        lcd.print(totalPanier % 100);
-        lcd.print(" $");
-        lcd.setCursor(0,3);
-        lcd.print("C - Annuler");
+        etatDuProgramme = PAIEMENT_ATTENTE;
+        isNotificationShown = false;
     }
 
-    if (key == 'C' && isCheckout) {
-        isCheckout = false;
-        isNotificationShown=false;
-
+    if (etatDuProgramme == PAIEMENT_ATTENTE && key == 'C') {
         lcd.begin(16,4);
         lcd.clear();
         lcd.setCursor(0,0);
@@ -285,19 +276,7 @@ void loop() {
 
         delay(2000);
 
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Total panier :");
-        lcd.setCursor(0,1);
-        lcd.print(totalPanier / 100);
-        lcd.print(".");
-
-        if (totalPanier % 100 < 10)
-            lcd.print("0");
-
-        lcd.print(totalPanier % 100);
-        lcd.print(" $");
+        afficherEcranDefaut();
     }
 
     if (currentMillis > lastUidReadTime + 2000 && isNotificationShown) {
@@ -317,7 +296,7 @@ void loop() {
 
         lcd.setCursor(0,3);
         lcd.print("B - Paiement");
-        isNotificationShown=false;
+        isNotificationShown = false;
     }
 
     // Check for a new card
@@ -355,80 +334,46 @@ void loop() {
     rfid.PICC_HaltA();
     rfid.PCD_StopCrypto1();
 
-    if (isCheckout &&
+    if (etatDuProgramme == PAIEMENT_ATTENTE &&
         memcmp(lastUidReadByte, creditCard, 7) == 0) {
 
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Traitement...");
+        etatDuProgramme = PAIEMENT_COURS;
+
+        displayMessage("Traitement du", "paiement en", "cours...");
+
         delay(3000);
 
+        // Refus aléatoire de transaction
         if (currentMillis%2 == 0) {
-            lcd.begin(16,4);
-            lcd.clear();
-            lcd.setCursor(0,0);
-            lcd.print("Paiement");
-            lcd.setCursor(0,1);
-            lcd.print("refuse.");
+            displayMessage("Paiement", "refuse.");
             delay(5000);
 
-            lcd.begin(16,4);
-            lcd.clear();
-            lcd.setCursor(0,0);
-            lcd.print("Paiement");
-            lcd.setCursor(0,1);
-            lcd.print(totalPanier / 100);
-            lcd.print(".");
-
-            if (totalPanier % 100 < 10)
-                lcd.print("0");
-
-            lcd.print(totalPanier % 100);
-            lcd.print(" $");
-            lcd.setCursor(0,3);
-            lcd.print("C - Annuler");
+            afficherEcranDefaut();
             return;
         }
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Accepte.");
+
+        displayMessage("Paiement", "accepte.");
         delay(5000);
 
-        for (Product& product : products) {
-            product.count = 0;
-        }
+        reinitialiser();
 
-        totalPanier = 0;
-
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Attente d\'items");
-
-        isNotificationShown = false;
-        isCheckout = false;
-
+        return;
     }
 
-    if (isCheckout) return;
+    if (etatDuProgramme == PAIEMENT_ATTENTE || etatDuProgramme == PAIEMENT_COURS || etatDuProgramme == PAIEMENT_TERMINE)
+        return;
 
-    // Reset cart using bus card
     if (lastUidReadSize == sizeof(busCard) &&
         memcmp(lastUidReadByte, busCard, sizeof(busCard)) == 0) {
 
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0, 0);
-        lcd.print("Menu commis");
-        lcd.setCursor(0,2);
-        lcd.print("1 - Vider");
-        lcd.setCursor(0,3);
-        lcd.print("C - Annuler");
+        displayMessage(
+            "Menu commis",
+            "",
+            "1 - Annuler txn.",
+            "C - Sortie");
 
+        etatDuProgramme = ADMIN;
         isNotificationShown = false;
-        isAdmin=true;
 
         return;
     }
@@ -440,18 +385,12 @@ void loop() {
 
     // Unknown product
     if (product == nullptr) {
-        Serial.println(F("No product found!"));
-
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Produit");
-        lcd.setCursor(0,1);
-        lcd.print("introuvable!");
-
-
+        Serial.println(F("Tag scanné non-reconnu"));
         Serial.print(F("UID: "));
         Serial.println(lastUidRead);
+
+        displayMessage("Produit", "introuvable");
+
         isNotificationShown = true;
 
         return;
@@ -459,6 +398,15 @@ void loop() {
 
     // Increment product count
     product->count++;
+
+    char productPriceStr[32];
+
+    snprintf(productPriceStr, sizeof(productPriceStr), "%lu @ %lu.%02lu $",
+             static_cast<unsigned long>(product->count),
+             (product->priceCents / 100),
+             (product->priceCents % 100));
+
+    lcd.print(productPriceStr);
 
     // Recalculate cart total
     totalPanier = 0;
@@ -468,35 +416,14 @@ void loop() {
     }
 
     // Serial output
-    Serial.print(F("UID: "));
-    Serial.println(lastUidRead);
+    Serial.print("Produit scannée : ");
+    Serial.print(lastUidRead);
+    Serial.print(" | ");
+    Serial.print(product->name);
+    Serial.print(" | ");
+    Serial.println(productPriceStr);
 
-    Serial.print(F("Product: "));
-    Serial.println(product->name);
+    displayMessage(product->name, productPriceStr);
 
-    Serial.print(F("Price : "));
-    Serial.print(product->priceCents / 100);
-    Serial.print(".");
-
-    if (product->priceCents % 100 < 10)
-        Serial.print("0");
-
-    Serial.println(product->priceCents % 100);
-
-    lcd.begin(16,4);
-    lcd.clear();
-    lcd.setCursor(0,0);
-    lcd.print(product->name);
-    lcd.setCursor(0,1);
-    lcd.print(product->count);
-    lcd.print(" @ ");
-    lcd.print(product->priceCents / 100);
-    lcd.print(".");
-
-    if (product->priceCents % 100 < 10)
-        lcd.print("0");
-
-    lcd.print(product->priceCents % 100);
-    lcd.print(" $");
     isNotificationShown = true;
 }
