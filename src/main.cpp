@@ -63,7 +63,8 @@ enum EtatProgramme {
     MENU_COMMIS,
     PAIEMENT_ATTENTE,
     PAIEMENT_COURS,
-    PAIEMENT_TERMINE
+    PAIEMENT_TERMINE,
+    ADMIN_RETIRER_ITEMS
 };
 
 /*
@@ -89,7 +90,7 @@ constexpr uint8_t SPI_MOSI_PIN = 51;
 MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
 
 const byte uidCartePaiement[7] = {
-    0x05, 0x80, 0xCF, 0x17, 0x6B, 0x53, 0x00
+    0x5A, 0x56, 0x6B, 0xFE, 0x29, 0x41, 0x89
 };
 
 CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
@@ -373,13 +374,21 @@ void loop() {
 
     // Menu commis - Annulation de la transaction
     if (etatDuProgramme == MENU_COMMIS && key == '1') {
+        Serial.println("(admin) Début retrait articles");
+        afficherMessageLCD("Scanner", "article a", "retirer...");
+        etatDuProgramme = ADMIN_RETIRER_ITEMS;
+        return;
+    }
+
+    // Menu commis - Annulation de la transaction
+    if (etatDuProgramme == MENU_COMMIS && key == '2') {
         Serial.println("(admin) Réinitialisation");
         reinitialiser();
         return;
     }
 
     // Menu commis - Sortie du menu administrateur
-    if (etatDuProgramme == MENU_COMMIS && key == 'C') {
+    if ((etatDuProgramme == MENU_COMMIS || etatDuProgramme == ADMIN_RETIRER_ITEMS) && key == 'C') {
         Serial.println("(admin) Déconnexion et sortie du panneau administrateur.");
         afficherEcranDefaut();
         return;
@@ -394,8 +403,8 @@ void loop() {
             case '1':
                 afficherMessageLCD(
                     "Menu commis",
-                    "",
-                    "1 - Annuler txn.",
+                    "1 - Retirer item",
+                    "2 - Annuler txn.",
                     "C - Sortie");
 
                 etatDuProgramme = MENU_COMMIS;
@@ -515,7 +524,7 @@ void loop() {
     }
 
     // Retour au total du panier après 2 seconds de la dernière notification non bloquante
-    if (msActuel > msDernierePuceLue + 2000 && estNotificationAffichee)
+    if (msActuel > msDernierePuceLue + 2000 && estNotificationAffichee && etatDuProgramme != ADMIN_RETIRER_ITEMS)
         afficherEcranDefaut();
 
     // Lecture RFID - Détecter la présence d'une carte
@@ -565,7 +574,7 @@ void loop() {
         delay(3000);
 
         // Refus aléatoire de transaction
-        if (msActuel%2 == 0) {
+        if (msActuel%10 == 0) {
             afficherMessageLCD("Paiement", "refuse.");
             delay(5000);
 
@@ -633,8 +642,8 @@ void loop() {
         if (utilisateurScanne->role == COMMIS) {
             afficherMessageLCD(
                 "Menu commis",
-                "",
-                "1 - Annuler txn.",
+                "1 - Retirer item",
+                "2 - Annuler txn.",
                 "C - Sortie");
 
             etatDuProgramme = MENU_COMMIS;
@@ -681,27 +690,55 @@ void loop() {
     }
 
     // Produit trouvé
-    produitScanne->count++;
+    if (etatDuProgramme == ADMIN_RETIRER_ITEMS) {
+        if (produitScanne->count <= 0) {
+            afficherMessageLCD("Article absent", "du panier.", "", "C - Sortir");
+        } else {
+            produitScanne->count--;
 
-    char stringPrixProduit[32];
-    snprintf(stringPrixProduit, sizeof(stringPrixProduit), "%lu @ %lu.%02lu $",
-             static_cast<unsigned long>(produitScanne->count),
-             (produitScanne->priceCents / 100),
-             (produitScanne->priceCents % 100));
+            char stringPrixProduit[32];
+            snprintf(stringPrixProduit, sizeof(stringPrixProduit), "Reste %lu @ %lu.%02lu $",
+                     static_cast<unsigned long>(produitScanne->count),
+                     (produitScanne->priceCents / 100),
+                     (produitScanne->priceCents % 100));
 
-    totalPanier = 0;
-    for (const Produit& p : produits) {
-        totalPanier += p.count * p.priceCents;
+            totalPanier = 0;
+            for (const Produit& p : produits) {
+                totalPanier += p.count * p.priceCents;
+            }
+
+            Serial.print("Article retiré : ");
+            Serial.print(uidStringDernierePuceLue);
+            Serial.print(" | ");
+            Serial.print(produitScanne->name);
+            Serial.print(" | ");
+            Serial.println(stringPrixProduit);
+
+            afficherMessageLCD("Article retire:", produitScanne->name, stringPrixProduit, "C - Sortir");
+        }
+    } else {
+        produitScanne->count++;
+
+        char stringPrixProduit[32];
+        snprintf(stringPrixProduit, sizeof(stringPrixProduit), "%lu @ %lu.%02lu $",
+                 static_cast<unsigned long>(produitScanne->count),
+                 (produitScanne->priceCents / 100),
+                 (produitScanne->priceCents % 100));
+
+        totalPanier = 0;
+        for (const Produit& p : produits) {
+            totalPanier += p.count * p.priceCents;
+        }
+
+        Serial.print("Produit scannée : ");
+        Serial.print(uidStringDernierePuceLue);
+        Serial.print(" | ");
+        Serial.print(produitScanne->name);
+        Serial.print(" | ");
+        Serial.println(stringPrixProduit);
+
+        afficherMessageLCD(produitScanne->name, stringPrixProduit);
     }
-
-    Serial.print("Produit scannée : ");
-    Serial.print(uidStringDernierePuceLue);
-    Serial.print(" | ");
-    Serial.print(produitScanne->name);
-    Serial.print(" | ");
-    Serial.println(stringPrixProduit);
-
-    afficherMessageLCD(produitScanne->name, stringPrixProduit);
 
     estNotificationAffichee = true;
 }
