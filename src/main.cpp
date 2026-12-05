@@ -64,7 +64,8 @@ enum EtatProgramme {
     PAIEMENT_ATTENTE,
     PAIEMENT_COURS,
     PAIEMENT_TERMINE,
-    ADMIN_RETIRER_ITEMS
+    ADMIN_RETIRER_ITEMS,
+    ADMIN_MODIF_CHANCES_REFUS
 };
 
 /*
@@ -72,12 +73,14 @@ enum EtatProgramme {
  */
 
 // -- Configuration et état du logiciel --
+uint32_t chance1SurXPaiementRefuse = 10;
 uint32_t totalPanier = 0;
 bool estNotificationAffichee = false;
 EtatProgramme etatDuProgramme = PRET;
 constexpr uint8_t PARAM_NB_MAX_UTILS = 16;
 CarteUtilisateurs* gestionUtilisateurSelectionne = nullptr;
 byte gestionUtilisateurUidNouveau[7] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+uint32_t entreeEnCoursNumerique = 0;
 
 // -- Lecteur RFID --
 
@@ -397,6 +400,71 @@ void loop() {
     // Menu commis - Bloquer tout action inattendue
     if (etatDuProgramme == MENU_COMMIS) return;
 
+    if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS && key != NO_KEY && key != 'A' && key != 'B' && key != 'C' && key != 'D' && key != 'E' && key != 'F') {
+        entreeEnCoursNumerique = entreeEnCoursNumerique * 10;
+        switch (key) {
+            case '1':
+                entreeEnCoursNumerique += 1;
+                break;
+            case '2':
+                entreeEnCoursNumerique += 2;
+                break;
+
+            case '3':
+                entreeEnCoursNumerique += 3;
+                break;
+            case '4':
+                entreeEnCoursNumerique += 4;
+                break;
+            case '5':
+                entreeEnCoursNumerique += 5;
+                break;
+            case '6':
+                entreeEnCoursNumerique += 6;
+                break;
+            case '7':
+                entreeEnCoursNumerique += 7;
+                break;
+            case '8':
+                entreeEnCoursNumerique += 8;
+                break;
+            case '9':
+                entreeEnCoursNumerique += 9;
+                break;
+            default:
+                break;
+        }
+
+        entreeEnCoursNumerique = entreeEnCoursNumerique % 1000000;
+
+
+        char stringChanceRefus[32];
+        snprintf(stringChanceRefus, sizeof(stringChanceRefus), "1 sur %lu",
+                 entreeEnCoursNumerique);
+
+        afficherMessageLCD(
+            "Chance refus :",
+            stringChanceRefus,
+            "B - Confirmer",
+            "C - Annuler");
+
+        return;
+    } else if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS && (key == 'B' || key == 'C')) {
+        switch (key) {
+            case 'B':
+                if (entreeEnCoursNumerique == 0) return;
+                chance1SurXPaiementRefuse = entreeEnCoursNumerique;
+                afficherEcranDefaut();
+                return;
+                break;
+            case 'C':
+                afficherEcranDefaut();
+                return;
+                break;
+        }
+    }
+    else if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS) return;
+
     // Accueil admin - Détection du prochain menu
     if (etatDuProgramme == ACCUEIL_ADMIN) {
         switch (key) {
@@ -409,16 +477,19 @@ void loop() {
 
                 etatDuProgramme = MENU_COMMIS;
                 estNotificationAffichee = false;
+                return;
                 break;
 
             case '2':
-                afficherMessageLCD("", "", "1 - Gestion util.", "C - Sortie");
+                afficherMessageLCD("", "1 - Gestion util.", "2 - Mod. refus", "C - Sortie");
                 etatDuProgramme = MENU_ADMIN;
                 estNotificationAffichee = false;
+                return;
                 break;
 
             case 'C':
                 afficherEcranDefaut();
+                return;
                 break;
 
             default:
@@ -436,6 +507,16 @@ void loop() {
                     "carte RDIF pour",
                     "l'utilisateur...");
                 etatDuProgramme = GESTION_UTILISATEUR_ATTENTE;
+                break;
+
+            case '2':
+                entreeEnCoursNumerique=0;
+                afficherMessageLCD(
+                    "Chance refus :",
+                    "1 sur x",
+                    "B - Confirmer",
+                    "C - Annuler");
+                etatDuProgramme = ADMIN_MODIF_CHANCES_REFUS;
                 break;
 
             case 'C':
@@ -574,7 +655,7 @@ void loop() {
         delay(3000);
 
         // Refus aléatoire de transaction
-        if (msActuel%10 == 0) {
+        if (msActuel%chance1SurXPaiementRefuse == 0) {
             afficherMessageLCD("Paiement", "refuse.");
             delay(5000);
 
