@@ -552,13 +552,11 @@ void loop() {
                 chance1SurXPaiementRefuse = entreeEnCoursNumerique;
                 deconnecterUtilisateur();
                 return;
-                break;
             // C - Annulation
             case 'C':
                 Serial.println("(admin) Modification des probabilités de refus de transaction annulée");
                 deconnecterUtilisateur();
                 return;
-                break;
         }
     }
     // Menu modification des chances de refus de transaction - Autres actions
@@ -569,25 +567,23 @@ void loop() {
         switch (key) {
             case '1':
                 afficherMenuCommis();
-                return;
                 break;
 
             case '2':
                 afficherMessageLCD("", "1 - Gestion util", "2 - Mod. refus", "C - Sortie");
                 etatDuProgramme = MENU_ADMIN;
                 estNotificationAffichee = false;
-                return;
                 break;
 
             case 'C':
                 deconnecterUtilisateur();
-                return;
                 break;
 
             default:
-                return;
                 break;
         }
+
+        return;
     }
 
     // Menu administrateur - Détection du prochain menu
@@ -619,7 +615,6 @@ void loop() {
 
             default:
                 return;
-                break;
         }
     }
 
@@ -668,7 +663,6 @@ void loop() {
 
             default:
                 return;
-                break;
         }
 
         deconnecterUtilisateur();
