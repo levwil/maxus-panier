@@ -100,7 +100,7 @@ CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
     {.name = {'W', 'i', 'l', 'l', 'i', 'a', 'm', ' ', 'L', '.'}, .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
     {.name = {'S', 't', 'e', 'p', 'h', 'a', 'n', 'e', ' ', 'P', '.'}, .uid = {0x04, 0x3F, 0x13, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR}
 };
-int nbUtilisateurs = 1;
+int nbUtilisateurs = 2;
 
 Produit produits[] = {
     {.produit = FRAMBOISES, .name = "Framboises", .priceCents = 599, .count = 0},
