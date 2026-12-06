@@ -131,23 +131,23 @@ unsigned long msDernierePuceLue = 0;
 
 // -- Clavier matriciel 4x4 --
 
-constexpr byte CLAVIER_NB_LGNS = 4;
+constexpr byte CLAVIER_NB_LIGNES = 4;
 constexpr byte CLAVIER_NB_COLS = 4;
 
-char clavierTouches[CLAVIER_NB_LGNS][CLAVIER_NB_COLS] = {
+char clavierTouches[CLAVIER_NB_LIGNES][CLAVIER_NB_COLS] = {
     {'1', '2', '3', 'F'},
     {'4', '5', '6', 'E'},
     {'7', '8', '9', 'D'},
     {'A', '0', 'B', 'C'}
 };
-byte clavierPinsLgns[CLAVIER_NB_LGNS] = {33, 32, 31, 30};
+byte clavierPinsLignes[CLAVIER_NB_LIGNES] = {33, 32, 31, 30};
 byte clavierPinsCols[CLAVIER_NB_COLS] = {37, 36, 35, 34};
 
 Keypad clavier = Keypad(
     makeKeymap(clavierTouches),
-    clavierPinsLgns,
+    clavierPinsLignes,
     clavierPinsCols,
-    CLAVIER_NB_LGNS,
+    CLAVIER_NB_LIGNES,
     CLAVIER_NB_COLS
 );
 
@@ -190,6 +190,8 @@ void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const 
  * Vide le panier et retourne à l'écran d'accueil
  */
 void reinitialiser() {
+    Serial.println("(système) Réinitialisation en cours");
+
     for (Produit& p : produits) {
         p.count = 0;
     }
@@ -336,7 +338,6 @@ void supprimerUtilisateur() {
 /*
  * Fonction SETUP Arduino
  */
-
 void setup() {
     // On attends le démarrage de l'Arduino et de sa sortie série
     Serial.begin(115200);
@@ -372,13 +373,13 @@ void loop() {
     char key = clavier.getKey();
 
     if (key != NO_KEY) {
-        Serial.print("Touche appuyée au clavier :");
+        Serial.print("(système) Touche appuyée au clavier : ");
         Serial.println(key);
     }
 
     // Menu commis - Annulation de la transaction
     if (etatDuProgramme == MENU_COMMIS && key == '1') {
-        Serial.println("(admin) Début retrait articles");
+        Serial.println("(admin/commis) Début retrait articles");
         afficherMessageLCD("Scanner", "article a", "retirer...");
         etatDuProgramme = ADMIN_RETIRER_ITEMS;
         return;
@@ -386,14 +387,15 @@ void loop() {
 
     // Menu commis - Annulation de la transaction
     if (etatDuProgramme == MENU_COMMIS && key == '2') {
-        Serial.println("(admin) Réinitialisation");
+        Serial.println("(admin/commis) Annulation de la transaction");
+        Serial.println("(admin) Déconnexion");
         reinitialiser();
         return;
     }
 
     // Menu commis - Sortie du menu administrateur
     if ((etatDuProgramme == MENU_COMMIS || etatDuProgramme == ADMIN_RETIRER_ITEMS) && key == 'C') {
-        Serial.println("(admin) Déconnexion et sortie du panneau administrateur.");
+        Serial.println("(admin/commis) Déconnexion et sortie du panneau administrateur.");
         afficherEcranDefaut();
         return;
     }
@@ -401,8 +403,13 @@ void loop() {
     // Menu commis - Bloquer tout action inattendue
     if (etatDuProgramme == MENU_COMMIS) return;
 
+    // Menu modification des chances de refus de transaction - Gestion des touches de chiffre
     if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS && key != NO_KEY && key != 'A' && key != 'B' && key != 'C' && key != 'D' && key != 'E' && key != 'F') {
+        // On fait en sorte que ça ne dépasse pas 999 999
+        if (entreeEnCoursNumerique >= 100000) entreeEnCoursNumerique = entreeEnCoursNumerique % 100000;
+        // On décale les chiffres de 1 position
         entreeEnCoursNumerique = entreeEnCoursNumerique * 10;
+        // On ajoute le nouveau chiffre
         switch (key) {
             case '1':
                 entreeEnCoursNumerique += 1;
@@ -436,9 +443,7 @@ void loop() {
                 break;
         }
 
-        entreeEnCoursNumerique = entreeEnCoursNumerique % 1000000;
-
-
+        // On affiche le nouveau nombre
         char stringChanceRefus[32];
         snprintf(stringChanceRefus, sizeof(stringChanceRefus), "1 sur %lu",
                  entreeEnCoursNumerique);
@@ -451,19 +456,29 @@ void loop() {
 
         return;
     } else if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS && (key == 'B' || key == 'C')) {
+        // Menu modification des chances de refus de transaction - Autres actions
         switch (key) {
+            // B - Sauvegarder
             case 'B':
+                // On sauvegarde toute entrée sauf 0
                 if (entreeEnCoursNumerique == 0) return;
+                Serial.print("(admin) Nouvelle probabilité de refus de transaction : 1 sur ");
+                Serial.println(entreeEnCoursNumerique);
+                Serial.println("(admin) Déconnexion");
                 chance1SurXPaiementRefuse = entreeEnCoursNumerique;
                 afficherEcranDefaut();
                 return;
                 break;
+            // C - Annulation
             case 'C':
+                Serial.println("(admin) Modification des probabilités de refus de transaction annulée");
+                Serial.println("(admin) Déconnexion");
                 afficherEcranDefaut();
                 return;
                 break;
         }
     }
+    // Menu modification des chances de refus de transaction - Autres actions
     else if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS) return;
 
     // Accueil admin - Détection du prochain menu
@@ -489,6 +504,7 @@ void loop() {
                 break;
 
             case 'C':
+                Serial.println("(admin) Déconnexion");
                 afficherEcranDefaut();
                 return;
                 break;
@@ -503,6 +519,7 @@ void loop() {
     if (etatDuProgramme == MENU_ADMIN) {
         switch (key) {
             case '1':
+                Serial.println("(admin) Entrée dans la gestion d'utilisateurs, en attente de la carte à gérer...");
                 afficherMessageLCD(
                     "Scannez une",
                     "carte RFID pour",
@@ -511,6 +528,7 @@ void loop() {
                 break;
 
             case '2':
+                Serial.println("(admin) Entrée dans le menu de modification de la probabilité de refus de transaction");
                 entreeEnCoursNumerique=0;
                 afficherMessageLCD(
                     "Chance refus :",
@@ -521,11 +539,13 @@ void loop() {
                 break;
 
             case 'C':
+                Serial.println("(admin) Déconnexion");
                 afficherEcranDefaut();
                 break;
 
             default:
                 return;
+                break;
         }
     }
 
@@ -535,46 +555,56 @@ void loop() {
             case '1':
                 if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
                     basculeRoleUtilisateur(gestionUtilisateurSelectionne);
+                    Serial.print("(admin) ");
+                    Serial.print(gestionUtilisateurSelectionne->name);
+                    Serial.println(" est maintenant administrateur.");
                 } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
                     return;
                 } else {
                     ajoutUtilisateur(gestionUtilisateurUidNouveau, ADMINISTRATEUR);
+                    Serial.print("(admin) Nouvel administrateur ajouté");
                 }
-                gestionUtilisateurSelectionne = nullptr;
-                afficherEcranDefaut();
                 break;
 
             case '2':
                 if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
                     basculeRoleUtilisateur(gestionUtilisateurSelectionne);
+                    Serial.print("(admin) ");
+                    Serial.print(gestionUtilisateurSelectionne->name);
+                    Serial.println(" est maintenant administrateur.");
                 } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
                     return;
                 } else {
                     ajoutUtilisateur(gestionUtilisateurUidNouveau, COMMIS);
+                    Serial.print("(admin) Nouveau commis ajouté");
                 }
-                gestionUtilisateurSelectionne = nullptr;
-                afficherEcranDefaut();
                 break;
 
             case '3':
                 supprimerUtilisateur();
-                gestionUtilisateurSelectionne = nullptr;
-                afficherEcranDefaut();
+                Serial.print("(admin) ");
+                Serial.print(gestionUtilisateurSelectionne->name);
+                Serial.println(" a été retiré de la liste des utilisateurs");
                 break;
 
             case 'C':
-                afficherEcranDefaut();
-                gestionUtilisateurSelectionne = nullptr;
                 break;
 
             default:
                 return;
                 break;
         }
+
+        gestionUtilisateurSelectionne = nullptr;
+        Serial.print("(admin) Déconnexion");
+        afficherEcranDefaut();
+        return;
     }
 
     // Panier prêt - Démarrage du processus de paiement
     if (etatDuProgramme == PRET && key == 'B') {
+        Serial.println("(client) Démarrage du paiement, en attente de la carte de paiement...");
+
         char totalPanierStr[16];
 
         snprintf(totalPanierStr, sizeof(totalPanierStr), "%lu.%02lu $",
@@ -593,12 +623,8 @@ void loop() {
 
     // Paiement en attente - Annulation du paiement
     if (etatDuProgramme == PAIEMENT_ATTENTE && key == 'C') {
-        lcd.begin(16,4);
-        lcd.clear();
-        lcd.setCursor(0,0);
-        lcd.print("Paiement ");
-        lcd.setCursor(0,1);
-        lcd.print("annule.");
+        Serial.println("(client) Annulation du paiement");
+        afficherMessageLCD("Paiement", "annule");
 
         delay(2000);
 
@@ -606,7 +632,7 @@ void loop() {
     }
 
     // Retour au total du panier après 2 seconds de la dernière notification non bloquante
-    if (msActuel > msDernierePuceLue + 2000 && estNotificationAffichee && etatDuProgramme != ADMIN_RETIRER_ITEMS)
+    if (msActuel > msDernierePuceLue + 2000 && estNotificationAffichee && etatDuProgramme == PRET)
         afficherEcranDefaut();
 
     // Lecture RFID - Détecter la présence d'une carte
@@ -645,9 +671,13 @@ void loop() {
     rfid.PICC_HaltA();
     rfid.PCD_StopCrypto1();
 
+    Serial.print("(RFID) Puce lue :");
+    Serial.println(uidStringDernierePuceLue);
+
     // Paiement en attente - Fin du paiement si carte détectée
     if (etatDuProgramme == PAIEMENT_ATTENTE &&
         memcmp(uidDernierePuceLue, uidCartePaiement, 7) == 0) {
+        Serial.println("(client) Carte de paiement détectée, en attente de la réponse...");
 
         etatDuProgramme = PAIEMENT_COURS;
 
@@ -657,6 +687,7 @@ void loop() {
 
         // Refus aléatoire de transaction
         if (msActuel%chance1SurXPaiementRefuse == 0) {
+            Serial.println("(système) Transaction refusée");
             afficherMessageLCD("Paiement", "refuse.");
             delay(5000);
 
@@ -664,6 +695,7 @@ void loop() {
             return;
         }
 
+        Serial.println("(système) Transaction acceptée");
         afficherMessageLCD("Paiement", "accepte.");
         delay(5000);
 
@@ -683,6 +715,10 @@ void loop() {
         gestionUtilisateurSelectionne = utilisateurScanne;
 
         if (gestionUtilisateurSelectionne != nullptr) {
+
+            Serial.println("(admin) Carte utilisateur détectée : ");
+            Serial.println(gestionUtilisateurSelectionne->name);
+
             if (gestionUtilisateurSelectionne->role == COMMIS) {
                 afficherMessageLCD(
                     gestionUtilisateurSelectionne->name,
@@ -698,6 +734,7 @@ void loop() {
                     "C - Sortie      ");
                 etatDuProgramme = GESTION_UTILISATEUR_PRET;
             } else {
+                Serial.println("(système) Utilisateur impossible à modifier, déconnexion");
                 afficherMessageLCD(
                     gestionUtilisateurSelectionne->name,
                     "Gestion imposs.",
@@ -707,6 +744,7 @@ void loop() {
                 afficherEcranDefaut();
             }
         } else {
+            Serial.println("(admin) Nouvelle carte d'utilisateur scannée");
             memcpy(gestionUtilisateurUidNouveau, uidDernierePuceLue, 7);
             afficherMessageLCD(
                 "Nouv utilisateur",
@@ -719,8 +757,11 @@ void loop() {
         return;
     }
 
-    // Panier prêt - Affichage du menu administrateur en présence de la carte d'accès
+    // Panier prêt - Affichage du menu pour l'utilisateur en présence de sa carte d'accès
     if (utilisateurScanne != nullptr) {
+        Serial.print("(utilisateur) Utilisateur connecté : ");
+        Serial.println(utilisateurScanne->name);
+
         if (utilisateurScanne->role == COMMIS) {
             afficherMessageLCD(
                 "Menu commis",
@@ -740,6 +781,7 @@ void loop() {
             etatDuProgramme = ACCUEIL_ADMIN;
             estNotificationAffichee = false;
         } else {
+            Serial.println("(système) Aucune action disponible pour l'utilisateur, déconnexion.");
             afficherMessageLCD(
                 utilisateurScanne->name,
                 "                ",
@@ -760,9 +802,7 @@ void loop() {
 
     // Produit introuvable
     if (produitScanne == nullptr) {
-        Serial.println(F("Tag scanné non-reconnu"));
-        Serial.print(F("UID: "));
-        Serial.println(uidStringDernierePuceLue);
+        Serial.println(F("(système) Produit non reconnu"));
 
         afficherMessageLCD("Produit", "introuvable");
 
@@ -770,12 +810,17 @@ void loop() {
 
         return;
     }
+    Serial.print("(système) Produit scanné : ");
+    Serial.println(produitScanne->name);
 
-    // Produit trouvé
+    // Produit trouvé - Mode retrait
     if (etatDuProgramme == ADMIN_RETIRER_ITEMS) {
         if (produitScanne->count <= 0) {
+            Serial.println("(système) Produit absent du panier, impossible d'en retirer un")`;
             afficherMessageLCD("Article absent", "du panier.", "", "C - Sortir");
         } else {
+            Serial.println("(système) Article retiré du panier (quantité - 1)");
+
             produitScanne->count--;
 
             char stringPrixProduit[32];
@@ -789,16 +834,12 @@ void loop() {
                 totalPanier += p.count * p.priceCents;
             }
 
-            Serial.print("Article retiré : ");
-            Serial.print(uidStringDernierePuceLue);
-            Serial.print(" | ");
-            Serial.print(produitScanne->name);
-            Serial.print(" | ");
-            Serial.println(stringPrixProduit);
-
             afficherMessageLCD("Article retire:", produitScanne->name, stringPrixProduit, "C - Sortir");
         }
+    // Produit trouvé - Mode client (ajout)
     } else {
+        Serial.println("(système) Article ajouté  du panier (quantité - 1)");
+
         produitScanne->count++;
 
         char stringPrixProduit[32];
@@ -811,13 +852,6 @@ void loop() {
         for (const Produit& p : produits) {
             totalPanier += p.count * p.priceCents;
         }
-
-        Serial.print("Produit scannée : ");
-        Serial.print(uidStringDernierePuceLue);
-        Serial.print(" | ");
-        Serial.print(produitScanne->name);
-        Serial.print(" | ");
-        Serial.println(stringPrixProduit);
 
         afficherMessageLCD(produitScanne->name, stringPrixProduit);
     }
