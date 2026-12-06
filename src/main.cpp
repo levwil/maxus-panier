@@ -741,6 +741,7 @@ void loop() {
 
     // Paiement en attente - Fin du paiement si carte détectée
     if (etatDuProgramme == PAIEMENT_ATTENTE &&
+        grandeurUidDernierePuceLue == 7 &&
         memcmp(uidDernierePuceLue, uidCartePaiement, 7) == 0) {
         Serial.println("(client) Carte de paiement détectée, en attente de la réponse...");
 
@@ -777,6 +778,16 @@ void loop() {
 
     // Gestion utilisateur - Scan du badge de l'utilisateur
     if (etatDuProgramme == GESTION_UTILISATEUR_ATTENTE) {
+        if (grandeurUidDernierePuceLue != 7) {
+            Serial.println("(admin) Longueur UID incompatible");
+            afficherMessageLCD(
+                "Carte invalide",
+                "UID incompatible",
+                "Scannez une",
+                "autre carte...");
+            return;
+        }
+
         gestionUtilisateurSelectionne = utilisateurScanne;
 
         if (gestionUtilisateurSelectionne != nullptr) {
