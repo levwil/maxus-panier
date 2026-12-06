@@ -305,6 +305,47 @@ Produit* trouverProduit(const byte* uid, byte uidSize) {
 }
 
 /**
+ * Recalculer le total du panier
+ */
+void recalculerTotal() {
+    totalPanier = 0;
+    for (const Produit& p : produits) {
+        totalPanier += p.count * p.priceCents;
+    }
+}
+
+/**
+ * Modifier la quantité d'un produit dans le panier
+ * @param produit Produit à modifier
+ * @param variation Variation de la quantité (+1 ou -1)
+ */
+void modifierQuantiteProduit(Produit* produit, int variation) {
+    produit->count += variation;
+    recalculerTotal();
+
+    char prixProduit[16];
+    formaterMontant(produit->priceCents, prixProduit, sizeof(prixProduit));
+
+    char stringPrixProduit[32];
+
+    if (variation < 0) {
+        snprintf(stringPrixProduit, sizeof(stringPrixProduit),
+                 "Reste %d @ %s", produit->count, prixProduit);
+
+        afficherMessageLCD(
+            "Article retire:",
+            produit->name,
+            stringPrixProduit,
+            "C - Sortir");
+    } else {
+        snprintf(stringPrixProduit, sizeof(stringPrixProduit),
+                 "%d @ %s", produit->count, prixProduit);
+
+        afficherMessageLCD(produit->name, stringPrixProduit);
+    }
+}
+
+/**
  * Trouver et retourne les détails d'un utilisateur selon le UID de badge spécifié
  * @param uid UID de la puce RFID
  * @param uidSize Grandeur du UID
@@ -370,15 +411,6 @@ void supprimerUtilisateur() {
         }
     }
 }
-
-/**
- * Recalculer le total du panier
- */
-void recalculerTotal() {
-    totalPanier = 0;
-    for (const Produit& p : produits) {
-        totalPanier += p.count * p.priceCents;
-    }}
 
 /*
  * Fonction SETUP Arduino
@@ -848,34 +880,13 @@ void loop() {
             afficherMessageLCD("Article absent", "du panier.", "", "C - Sortir");
         } else {
             Serial.println("(système) Article retiré du panier (quantité - 1)");
-
-            produitScanne->count--;
-
-            char stringPrixProduit[32];
-            snprintf(stringPrixProduit, sizeof(stringPrixProduit), "Reste %lu @ %lu.%02lu $",
-                     static_cast<unsigned long>(produitScanne->count),
-                     (produitScanne->priceCents / 100),
-                     (produitScanne->priceCents % 100));
-
-            recalculerTotal();
-
-            afficherMessageLCD("Article retire:", produitScanne->name, stringPrixProduit, "C - Sortir");
+            modifierQuantiteProduit(produitScanne, -1);
         }
+    }
     // Produit trouvé - Mode client (ajout)
-    } else {
+    else {
         Serial.println("(système) Article ajouté au panier (quantité + 1)");
-
-        produitScanne->count++;
-
-        char stringPrixProduit[32];
-        snprintf(stringPrixProduit, sizeof(stringPrixProduit), "%lu @ %lu.%02lu $",
-                 static_cast<unsigned long>(produitScanne->count),
-                 (produitScanne->priceCents / 100),
-                 (produitScanne->priceCents % 100));
-
-        recalculerTotal();
-
-        afficherMessageLCD(produitScanne->name, stringPrixProduit);
+        modifierQuantiteProduit(produitScanne, 1);
     }
 
     estNotificationAffichee = true;
