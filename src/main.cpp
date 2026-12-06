@@ -97,7 +97,8 @@ const byte uidCartePaiement[7] = {
 };
 
 CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
-    {.name = {'W', 'i', 'l', 'l', 'i', 'a', 'm', ' ', 'L', '.'}, .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR}
+    {.name = {'W', 'i', 'l', 'l', 'i', 'a', 'm', ' ', 'L', '.'}, .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
+    {.name = {'S', 't', 'e', 'p', 'h', 'a', 'n', 'e', ' ', 'P', '.'}, .uid = {0x04, 0x3F, 0x13, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR}
 };
 int nbUtilisateurs = 1;
 
@@ -481,7 +482,7 @@ void loop() {
                 break;
 
             case '2':
-                afficherMessageLCD("", "1 - Gestion util.", "2 - Mod. refus", "C - Sortie");
+                afficherMessageLCD("", "1 - Gestion util", "2 - Mod. refus", "C - Sortie");
                 etatDuProgramme = MENU_ADMIN;
                 estNotificationAffichee = false;
                 return;
@@ -504,7 +505,7 @@ void loop() {
             case '1':
                 afficherMessageLCD(
                     "Scannez une",
-                    "carte RDIF pour",
+                    "carte RFID pour",
                     "l'utilisateur...");
                 etatDuProgramme = GESTION_UTILISATEUR_ATTENTE;
                 break;
@@ -708,7 +709,7 @@ void loop() {
         } else {
             memcpy(gestionUtilisateurUidNouveau, uidDernierePuceLue, 7);
             afficherMessageLCD(
-                "Nouv. utilisateur",
+                "Nouv utilisateur",
                 "1 - Aj. admin.",
                 "2 - Aj. commis",
                 "C - Annuler");
@@ -742,7 +743,7 @@ void loop() {
             afficherMessageLCD(
                 utilisateurScanne->name,
                 "                ",
-                "Aucun action    ",
+                "Aucune action   ",
                 "disponible...   ");
 
             estNotificationAffichee = true;
