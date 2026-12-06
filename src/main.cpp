@@ -184,6 +184,9 @@ void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const 
     lcd.print(ligne4);
 }
 
+/**
+ * Afficher le menu du commis
+ */
 void afficherMenuCommis() {
     afficherMessageLCD(
         "Menu commis",
@@ -310,10 +313,20 @@ CarteUtilisateurs* trouverUtilisateur(const byte* uid, byte uidSize) {
     return nullptr;
 }
 
+/**
+ * Changer le rôle de l'utilisateur spécifié pour l'autre rôle disponible
+ * @param utilisateur L'utilisateur auquel changer le rôle
+ */
 void basculeRoleUtilisateur(CarteUtilisateurs* utilisateur) {
     utilisateur->role = utilisateur->role == ADMINISTRATEUR ? COMMIS : ADMINISTRATEUR;
 }
 
+/**
+ * Ajouter un utilisateur sans nom
+ * @param uid UID de la puce RFID/NFC de l'utilisateur
+ * @param role Rôle de l'utilisateur
+ * @return Si l'ajout a réussi
+ */
 bool ajoutUtilisateur(const byte* uid, const RoleUtilisateur role) {
     if (nbUtilisateurs >= PARAM_NB_MAX_UTILS)
         return false;
@@ -329,6 +342,9 @@ bool ajoutUtilisateur(const byte* uid, const RoleUtilisateur role) {
     return true;
 }
 
+/**
+ * Supprimer l'utilisateur sélectionné
+ */
 void supprimerUtilisateur() {
     for (int i = 0; i < nbUtilisateurs; ++i) {
         if (memcmp(cartesUtilisateurs[i].uid, gestionUtilisateurSelectionne->uid, 7) == 0) {
@@ -345,6 +361,15 @@ void supprimerUtilisateur() {
         }
     }
 }
+
+/**
+ * Recalculer le total du panier
+ */
+void recalculerTotal() {
+    totalPanier = 0;
+    for (const Produit& p : produits) {
+        totalPanier += p.count * p.priceCents;
+    }}
 
 /*
  * Fonction SETUP Arduino
@@ -826,10 +851,7 @@ void loop() {
                      (produitScanne->priceCents / 100),
                      (produitScanne->priceCents % 100));
 
-            totalPanier = 0;
-            for (const Produit& p : produits) {
-                totalPanier += p.count * p.priceCents;
-            }
+            recalculerTotal();
 
             afficherMessageLCD("Article retire:", produitScanne->name, stringPrixProduit, "C - Sortir");
         }
@@ -845,10 +867,7 @@ void loop() {
                  (produitScanne->priceCents / 100),
                  (produitScanne->priceCents % 100));
 
-        totalPanier = 0;
-        for (const Produit& p : produits) {
-            totalPanier += p.count * p.priceCents;
-        }
+        recalculerTotal();
 
         afficherMessageLCD(produitScanne->name, stringPrixProduit);
     }
