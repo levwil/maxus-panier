@@ -165,64 +165,6 @@ LiquidCrystal lcd(27, 26, 25, 24, 23, 22);
  */
 
 /**
- * Afficher un message sur l'écran LCD
- * @param ligne1 Texte à afficher sur la première ligne du LCD
- * @param ligne2 Texte à afficher sur la deuxième ligne du LCD
- * @param ligne3 Texte à afficher sur la troisième ligne du LCD
- * @param ligne4 Texte à afficher sur la quatrième ligne du LCD
- */
-void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const char* ligne3 = "", const char* ligne4 = "") {
-    lcd.begin(16,4);
-    lcd.clear();
-    lcd.setCursor(0,0);
-    lcd.print(ligne1);
-    lcd.setCursor(0,1);
-    lcd.print(ligne2);
-    lcd.setCursor(0,2);
-    lcd.print(ligne3);
-    lcd.setCursor(0,3);
-    lcd.print(ligne4);
-}
-
-/**
- * Afficher le menu du commis
- */
-void afficherMenuCommis() {
-    afficherMessageLCD(
-        "Menu commis",
-        "1 - Retirer item",
-        "2 - Annuler txn.",
-        "C - Sortie");
-
-    etatDuProgramme = MENU_COMMIS;
-    estNotificationAffichee = false;
-}
-
-/**
- * Réinitialiser le programme
- *
- * Vide le panier et retourne à l'écran d'accueil
- */
-void reinitialiser() {
-    Serial.println("(système) Réinitialisation en cours");
-
-    for (Produit& p : produits) {
-        p.quantite = 0;
-    }
-
-    totalPanier = 0;
-
-    afficherMessageLCD(
-        "  Bienvenue au  ",
-        " Magasin Maxus! ",
-        "",
-        " Systeme pret.  ");
-
-    estNotificationAffichee = false;
-    etatDuProgramme = PRET;
-}
-
-/**
  * Convertir des bytes en format hexadécimal lisible à l'humain
  * @param data Bytes originaux
  * @param length Nombre de bytes
@@ -264,6 +206,149 @@ void formaterMontant(uint32_t montantCents, char* buffer, size_t tailleBuffer) {
     snprintf(buffer, tailleBuffer, "%lu.%02lu $",
              montantCents / 100,
              montantCents % 100);
+}
+
+/**
+ * Afficher un message sur l'écran LCD
+ * @param ligne1 Texte à afficher sur la première ligne du LCD
+ * @param ligne2 Texte à afficher sur la deuxième ligne du LCD
+ * @param ligne3 Texte à afficher sur la troisième ligne du LCD
+ * @param ligne4 Texte à afficher sur la quatrième ligne du LCD
+ */
+void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const char* ligne3 = "", const char* ligne4 = "") {
+    lcd.begin(16,4);
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print(ligne1);
+    lcd.setCursor(0,1);
+    lcd.print(ligne2);
+    lcd.setCursor(0,2);
+    lcd.print(ligne3);
+    lcd.setCursor(0,3);
+    lcd.print(ligne4);
+}
+
+/**
+ * Afficher l'écran d'accueil des administrateurs
+ */
+void afficherAccueilAdmin() {
+    afficherMessageLCD(
+        "",
+        "1 - Menu commis",
+        "2 - Menu admin.",
+        "C - Sortie");
+
+    etatDuProgramme = ACCUEIL_ADMIN;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Afficher le menu du commis
+ */
+void afficherMenuCommis() {
+    afficherMessageLCD(
+        "Menu commis",
+        "1 - Retirer item",
+        "2 - Annuler txn.",
+        "C - Sortie");
+
+    etatDuProgramme = MENU_COMMIS;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Afficher le menu des fonctions administratives
+ */
+void afficherMenuAdmin() {
+    afficherMessageLCD(
+        "",
+        "1 - Gestion util",
+        "2 - Mod. refus",
+        "C - Sortie");
+
+    etatDuProgramme = MENU_ADMIN;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Afficher l'écran du mode de retrait d'articles
+ */
+void afficherModeRetrait() {
+    afficherMessageLCD(
+        "Scanner",
+        "article a",
+        "retirer...");
+
+    etatDuProgramme = ADMIN_RETIRER_ITEMS;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Afficher l'écran d'attente de scan d'un carte utilisateur
+ */
+void afficherGestionUtilisateurAttente() {
+    afficherMessageLCD(
+        "Scannez une",
+        "carte RFID pour",
+        "l'utilisateur...");
+
+    etatDuProgramme = GESTION_UTILISATEUR_ATTENTE;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Afficher l'écran de modification des chances de refus
+ */
+void afficherModificationChancesRefus() {
+    afficherMessageLCD(
+        "Chance refus :",
+        "1 sur x",
+        "B - Confirmer",
+        "C - Annuler");
+
+    etatDuProgramme = ADMIN_MODIF_CHANCES_REFUS;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Afficher l'écran de paiement
+ */
+void afficherEcranPaiement() {
+    char totalPanierStr[16];
+    formaterMontant(totalPanier, totalPanierStr, sizeof(totalPanierStr));
+
+    afficherMessageLCD(
+        "Paiement",
+        totalPanierStr,
+        "",
+        "C - Annuler");
+
+    etatDuProgramme = PAIEMENT_ATTENTE;
+    estNotificationAffichee = false;
+}
+
+/**
+ * Réinitialiser le programme
+ *
+ * Vide le panier et retourne à l'écran d'accueil
+ */
+void reinitialiser() {
+    Serial.println("(système) Réinitialisation en cours");
+
+    for (Produit& p : produits) {
+        p.quantite = 0;
+    }
+
+    totalPanier = 0;
+
+    afficherMessageLCD(
+        "  Bienvenue au  ",
+        " Magasin Maxus! ",
+        "",
+        " Systeme pret.  ");
+
+    estNotificationAffichee = false;
+    etatDuProgramme = PRET;
 }
 
 /**
@@ -463,11 +548,10 @@ void loop() {
         Serial.println(key);
     }
 
-    // Menu commis - Annulation de la transaction
+    // Menu commis - Retrait item
     if (etatDuProgramme == MENU_COMMIS && key == '1') {
         Serial.println("(admin/commis) Début retrait articles");
-        afficherMessageLCD("Scanner", "article a", "retirer...");
-        etatDuProgramme = ADMIN_RETIRER_ITEMS;
+        afficherModeRetrait();
         return;
     }
 
@@ -539,9 +623,7 @@ void loop() {
                 break;
 
             case '2':
-                afficherMessageLCD("", "1 - Gestion util", "2 - Mod. refus", "C - Sortie");
-                etatDuProgramme = MENU_ADMIN;
-                estNotificationAffichee = false;
+                afficherMenuAdmin();
                 break;
 
             case 'C':
@@ -560,22 +642,13 @@ void loop() {
         switch (key) {
             case '1':
                 Serial.println("(admin) Entrée dans la gestion d'utilisateurs, en attente de la carte à gérer...");
-                afficherMessageLCD(
-                    "Scannez une",
-                    "carte RFID pour",
-                    "l'utilisateur...");
-                etatDuProgramme = GESTION_UTILISATEUR_ATTENTE;
+                afficherGestionUtilisateurAttente();
                 break;
 
             case '2':
                 Serial.println("(admin) Entrée dans le menu de modification de la probabilité de refus de transaction");
                 entreeEnCoursNumerique=0;
-                afficherMessageLCD(
-                    "Chance refus :",
-                    "1 sur x",
-                    "B - Confirmer",
-                    "C - Annuler");
-                etatDuProgramme = ADMIN_MODIF_CHANCES_REFUS;
+                afficherModificationChancesRefus();
                 break;
 
             case 'C':
@@ -642,17 +715,7 @@ void loop() {
     if (etatDuProgramme == PRET && key == 'B') {
         Serial.println("(client) Démarrage du paiement, en attente de la carte de paiement...");
 
-        char totalPanierStr[16];
-        formaterMontant(totalPanier, totalPanierStr, sizeof(totalPanierStr));
-
-        afficherMessageLCD(
-            "Paiement",
-            totalPanierStr,
-            "",
-            "C - Annuler");
-
-        etatDuProgramme = PAIEMENT_ATTENTE;
-        estNotificationAffichee = false;
+        afficherEcranPaiement();
     }
 
     // Paiement en attente - Annulation du paiement
@@ -810,14 +873,7 @@ void loop() {
         if (utilisateurScanne->role == COMMIS) {
             afficherMenuCommis();
         } else if (utilisateurScanne->role == ADMINISTRATEUR) {
-            afficherMessageLCD(
-                "",
-                "1 - Menu commis",
-                "2 - Menu admin.",
-                "C - Sortie");
-
-            etatDuProgramme = ACCUEIL_ADMIN;
-            estNotificationAffichee = false;
+            afficherAccueilAdmin();
         } else {
             Serial.println("(système) Aucune action disponible pour l'utilisateur, déconnexion.");
             afficherMessageLCD(
