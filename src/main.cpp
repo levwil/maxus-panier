@@ -655,6 +655,8 @@ void loop() {
                 break;
 
             case '3':
+                if (gestionUtilisateurSelectionne == nullptr) return;
+
                 Serial.print("(admin) ");
                 Serial.print(gestionUtilisateurSelectionne->name);
                 Serial.println(" a été retiré de la liste des utilisateurs");
