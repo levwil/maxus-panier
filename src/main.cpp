@@ -184,6 +184,17 @@ void afficherMessageLCD(const char* ligne1 = "", const char* ligne2 = "", const 
     lcd.print(ligne4);
 }
 
+void afficherMenuCommis() {
+    afficherMessageLCD(
+        "Menu commis",
+        "1 - Retirer item",
+        "2 - Annuler txn.",
+        "C - Sortie");
+
+    etatDuProgramme = MENU_COMMIS;
+    estNotificationAffichee = false;
+}
+
 /**
  * Réinitialiser le programme
  *
@@ -485,14 +496,7 @@ void loop() {
     if (etatDuProgramme == ACCUEIL_ADMIN) {
         switch (key) {
             case '1':
-                afficherMessageLCD(
-                    "Menu commis",
-                    "1 - Retirer item",
-                    "2 - Annuler txn.",
-                    "C - Sortie");
-
-                etatDuProgramme = MENU_COMMIS;
-                estNotificationAffichee = false;
+                afficherMenuCommis();
                 return;
                 break;
 
@@ -763,14 +767,7 @@ void loop() {
         Serial.println(utilisateurScanne->name);
 
         if (utilisateurScanne->role == COMMIS) {
-            afficherMessageLCD(
-                "Menu commis",
-                "1 - Retirer item",
-                "2 - Annuler txn.",
-                "C - Sortie");
-
-            etatDuProgramme = MENU_COMMIS;
-            estNotificationAffichee = false;
+            afficherMenuCommis();
         } else if (utilisateurScanne->role == ADMINISTRATEUR) {
             afficherMessageLCD(
                 "",
