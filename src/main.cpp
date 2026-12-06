@@ -641,7 +641,7 @@ void loop() {
                     basculeRoleUtilisateur(gestionUtilisateurSelectionne);
                     Serial.print("(admin) ");
                     Serial.print(gestionUtilisateurSelectionne->name);
-                    Serial.println(" est maintenant administrateur.");
+                    Serial.println(" est maintenant commis.");
                 } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
                     return;
                 } else {
