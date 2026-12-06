@@ -21,9 +21,9 @@ enum TypeProduits {
  */
 struct Produit {
     TypeProduits produit;
-    const char* name;
-    uint32_t priceCents;
-    int count;
+    const char* nom;
+    uint32_t prixCentimes;
+    int quantite;
 };
 
 /**
@@ -46,7 +46,7 @@ enum RoleUtilisateur {
  * Structure de données représentant une carte d'administrateur
  */
 struct CarteUtilisateurs {
-    char name[16];
+    char nom[16];
     byte uid[7];
     RoleUtilisateur role;
 };
@@ -84,30 +84,30 @@ uint32_t entreeEnCoursNumerique = 0;
 
 // -- Lecteur RFID --
 
-constexpr uint8_t RFID_SS_PIN  = 48;
-constexpr uint8_t RFID_RST_PIN = 49;
-constexpr uint8_t SPI_SCK_PIN  = 52;
-constexpr uint8_t SPI_MISO_PIN = 50;
-constexpr uint8_t SPI_MOSI_PIN = 51;
+constexpr uint8_t RFID_PIN_SS  = 48;
+constexpr uint8_t RFID_PIN_RST = 49;
+constexpr uint8_t SPI_PIN_SCK  = 52;
+constexpr uint8_t SPI_PIN_MISO = 50;
+constexpr uint8_t SPI_PIN_MOSI = 51;
 
-MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
+MFRC522 rfid(RFID_PIN_SS, RFID_PIN_RST);
 
 const byte uidCartePaiement[7] = {
     0x5A, 0x56, 0x6B, 0xFE, 0x29, 0x41, 0x89
 };
 
 CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
-    {.name = {'W', 'i', 'l', 'l', 'i', 'a', 'm', ' ', 'L', '.'}, .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
-    {.name = {'S', 't', 'e', 'p', 'h', 'a', 'n', 'e', ' ', 'P', '.'}, .uid = {0x04, 0x3F, 0x13, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR}
+    {.nom = {'W', 'i', 'l', 'l', 'i', 'a', 'm', ' ', 'L', '.'}, .uid = {0x04, 0x35, 0x63, 0x92, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
+    {.nom = {'S', 't', 'e', 'p', 'h', 'a', 'n', 'e', ' ', 'P', '.'}, .uid = {0x04, 0x3F, 0x13, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR}
 };
 int nbUtilisateurs = 2;
 
 Produit produits[] = {
-    {.produit = FRAMBOISES, .name = "Framboises", .priceCents = 599, .count = 0},
-    {.produit = POIRE, .name = "Poire", .priceCents = 99, .count = 0},
-    {.produit = POMME, .name = "Pomme", .priceCents = 149, .count = 0},
-    {.produit = COKE, .name = "Coke", .priceCents = 299, .count = 0},
-    {.produit = LAIT, .name = "Lait", .priceCents = 649, .count = 0}
+    {.produit = FRAMBOISES, .nom = "Framboises", .prixCentimes = 599, .quantite = 0},
+    {.produit = POIRE, .nom = "Poire", .prixCentimes = 99, .quantite = 0},
+    {.produit = POMME, .nom = "Pomme", .prixCentimes = 149, .quantite = 0},
+    {.produit = COKE, .nom = "Coke", .prixCentimes = 299, .quantite = 0},
+    {.produit = LAIT, .nom = "Lait", .prixCentimes = 649, .quantite = 0}
 };
 
 PuceProduit pucesProduits [] = {
@@ -207,7 +207,7 @@ void reinitialiser() {
     Serial.println("(système) Réinitialisation en cours");
 
     for (Produit& p : produits) {
-        p.count = 0;
+        p.quantite = 0;
     }
 
     totalPanier = 0;
@@ -310,7 +310,7 @@ Produit* trouverProduit(const byte* uid, byte uidSize) {
 void recalculerTotal() {
     totalPanier = 0;
     for (const Produit& p : produits) {
-        totalPanier += p.count * p.priceCents;
+        totalPanier += p.quantite * p.prixCentimes;
     }
 }
 
@@ -320,28 +320,28 @@ void recalculerTotal() {
  * @param variation Variation de la quantité (+1 ou -1)
  */
 void modifierQuantiteProduit(Produit* produit, int variation) {
-    produit->count += variation;
+    produit->quantite += variation;
     recalculerTotal();
 
     char prixProduit[16];
-    formaterMontant(produit->priceCents, prixProduit, sizeof(prixProduit));
+    formaterMontant(produit->prixCentimes, prixProduit, sizeof(prixProduit));
 
     char stringPrixProduit[32];
 
     if (variation < 0) {
         snprintf(stringPrixProduit, sizeof(stringPrixProduit),
-                 "Reste %d @ %s", produit->count, prixProduit);
+                 "Reste %d @ %s", produit->quantite, prixProduit);
 
         afficherMessageLCD(
             "Article retire:",
-            produit->name,
+            produit->nom,
             stringPrixProduit,
             "C - Sortir");
     } else {
         snprintf(stringPrixProduit, sizeof(stringPrixProduit),
-                 "%d @ %s", produit->count, prixProduit);
+                 "%d @ %s", produit->quantite, prixProduit);
 
-        afficherMessageLCD(produit->name, stringPrixProduit);
+        afficherMessageLCD(produit->nom, stringPrixProduit);
     }
 }
 
@@ -385,7 +385,7 @@ bool ajoutUtilisateur(const byte* uid, const RoleUtilisateur role) {
 
     memcpy(carte.uid, uid, sizeof(carte.uid));
     carte.role = role;
-    strcpy(carte.name, "Utilisateur");
+    strcpy(carte.nom, "Utilisateur");
 
     nbUtilisateurs++;
 
@@ -434,8 +434,8 @@ void setup() {
     digitalWrite(SS, HIGH);
 
     // On désactive le SS du RFID pour démarrer
-    pinMode(RFID_SS_PIN, OUTPUT);
-    digitalWrite(RFID_SS_PIN, HIGH);
+    pinMode(RFID_PIN_SS, OUTPUT);
+    digitalWrite(RFID_PIN_SS, HIGH);
 
     // Démarrage du protocole SPI
     SPIClass::begin();
@@ -625,7 +625,7 @@ void loop() {
                 if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
                     basculeRoleUtilisateur(gestionUtilisateurSelectionne);
                     Serial.print("(admin) ");
-                    Serial.print(gestionUtilisateurSelectionne->name);
+                    Serial.print(gestionUtilisateurSelectionne->nom);
                     Serial.println(" est maintenant administrateur.");
                 } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
                     return;
@@ -639,7 +639,7 @@ void loop() {
                 if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
                     basculeRoleUtilisateur(gestionUtilisateurSelectionne);
                     Serial.print("(admin) ");
-                    Serial.print(gestionUtilisateurSelectionne->name);
+                    Serial.print(gestionUtilisateurSelectionne->nom);
                     Serial.println(" est maintenant commis.");
                 } else if (gestionUtilisateurSelectionne != nullptr && gestionUtilisateurSelectionne->role == COMMIS) {
                     return;
@@ -653,7 +653,7 @@ void loop() {
                 if (gestionUtilisateurSelectionne == nullptr) return;
 
                 Serial.print("(admin) ");
-                Serial.print(gestionUtilisateurSelectionne->name);
+                Serial.print(gestionUtilisateurSelectionne->nom);
                 Serial.println(" a été retiré de la liste des utilisateurs");
                 supprimerUtilisateur();
                 break;
@@ -793,18 +793,18 @@ void loop() {
         if (gestionUtilisateurSelectionne != nullptr) {
 
             Serial.print("(admin) Carte utilisateur détectée : ");
-            Serial.println(gestionUtilisateurSelectionne->name);
+            Serial.println(gestionUtilisateurSelectionne->nom);
 
             if (gestionUtilisateurSelectionne->role == COMMIS) {
                 afficherMessageLCD(
-                    gestionUtilisateurSelectionne->name,
+                    gestionUtilisateurSelectionne->nom,
                     "1 - Promouvoir  ",
                     "3 - Supprimer   ",
                     "C - Sortie      ");
                 etatDuProgramme = GESTION_UTILISATEUR_PRET;
             } else if (gestionUtilisateurSelectionne->role == ADMINISTRATEUR) {
                 afficherMessageLCD(
-                    gestionUtilisateurSelectionne->name,
+                    gestionUtilisateurSelectionne->nom,
                     "2 - Retrograder ",
                     "3 - Supprimer   ",
                     "C - Sortie      ");
@@ -812,7 +812,7 @@ void loop() {
             } else {
                 Serial.println("(système) Utilisateur impossible à modifier");
                 afficherMessageLCD(
-                    gestionUtilisateurSelectionne->name,
+                    gestionUtilisateurSelectionne->nom,
                     "Gestion imposs.",
                     "",
                     "Desole");
@@ -836,7 +836,7 @@ void loop() {
     // Panier prêt - Affichage du menu pour l'utilisateur en présence de sa carte d'accès
     if (utilisateurScanne != nullptr) {
         Serial.print("(utilisateur) Utilisateur connecté : ");
-        Serial.println(utilisateurScanne->name);
+        Serial.println(utilisateurScanne->nom);
 
         if (utilisateurScanne->role == COMMIS) {
             afficherMenuCommis();
@@ -852,7 +852,7 @@ void loop() {
         } else {
             Serial.println("(système) Aucune action disponible pour l'utilisateur, déconnexion.");
             afficherMessageLCD(
-                utilisateurScanne->name,
+                utilisateurScanne->nom,
                 "                ",
                 "Aucune action   ",
                 "disponible...   ");
@@ -880,11 +880,11 @@ void loop() {
         return;
     }
     Serial.print("(système) Produit scanné : ");
-    Serial.println(produitScanne->name);
+    Serial.println(produitScanne->nom);
 
     // Produit trouvé - Mode retrait
     if (etatDuProgramme == ADMIN_RETIRER_ITEMS) {
-        if (produitScanne->count <= 0) {
+        if (produitScanne->quantite <= 0) {
             Serial.println("(système) Produit absent du panier, impossible d'en retirer un");
             afficherMessageLCD("Article absent", "du panier.", "", "C - Sortir");
         } else {
