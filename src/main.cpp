@@ -802,7 +802,7 @@ void loop() {
 
     // Produit introuvable
     if (produitScanne == nullptr) {
-        Serial.println(F("(système) Produit non reconnu"));
+        Serial.println("(système) Produit non reconnu");
 
         afficherMessageLCD("Produit", "introuvable");
 
