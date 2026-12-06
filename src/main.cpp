@@ -223,25 +223,6 @@ void reinitialiser() {
 }
 
 /**
- * Afficher l'écran "prêt" avec le total du panier
- */
-void afficherEcranDefaut() {
-    char totalPanierStr[16];
-
-    snprintf(totalPanierStr, sizeof(totalPanierStr), "%lu.%02lu $",
-             totalPanier / 100,
-             totalPanier % 100);
-
-    afficherMessageLCD("Total panier :",
-        totalPanierStr,
-        "",
-        "B - Paiement");
-
-    estNotificationAffichee = false;
-    etatDuProgramme = PRET;
-}
-
-/**
  * Convertir des bytes en format hexadécimal lisible à l'humain
  * @param data Bytes originaux
  * @param length Nombre de bytes
@@ -271,6 +252,34 @@ void convertirBytesToHex(const uint8_t* data, size_t length, char* outBuffer) {
     }
 
     outBuffer[pos] = '\0';
+}
+
+/**
+ * Formater un montant en cents en dollars
+ * @param montantCents Montant en cents
+ * @param buffer Buffer de sortie
+ * @param tailleBuffer Taille du buffer de sortie
+ */
+void formaterMontant(uint32_t montantCents, char* buffer, size_t tailleBuffer) {
+    snprintf(buffer, tailleBuffer, "%lu.%02lu $",
+             montantCents / 100,
+             montantCents % 100);
+}
+
+/**
+ * Afficher l'écran "prêt" avec le total du panier
+ */
+void afficherEcranDefaut() {
+    char totalPanierStr[16];
+    formaterMontant(totalPanier, totalPanierStr, sizeof(totalPanierStr));
+
+    afficherMessageLCD("Total panier :",
+        totalPanierStr,
+        "",
+        "B - Paiement");
+
+    estNotificationAffichee = false;
+    etatDuProgramme = PRET;
 }
 
 /**
@@ -635,10 +644,7 @@ void loop() {
         Serial.println("(client) Démarrage du paiement, en attente de la carte de paiement...");
 
         char totalPanierStr[16];
-
-        snprintf(totalPanierStr, sizeof(totalPanierStr), "%lu.%02lu $",
-                 totalPanier / 100,
-                 totalPanier % 100);
+        formaterMontant(totalPanier, totalPanierStr, sizeof(totalPanierStr));
 
         afficherMessageLCD(
             "Paiement",
