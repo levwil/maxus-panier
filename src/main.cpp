@@ -490,43 +490,12 @@ void loop() {
 
     // Menu modification des chances de refus de transaction - Gestion des touches de chiffre
     if (etatDuProgramme == ADMIN_MODIF_CHANCES_REFUS && key != NO_KEY && key != 'A' && key != 'B' && key != 'C' && key != 'D' && key != 'E' && key != 'F') {
-        // On fait en sorte que ça ne dépasse pas 999 999
-        if (entreeEnCoursNumerique >= 100000) entreeEnCoursNumerique = entreeEnCoursNumerique % 100000;
-        // On décale les chiffres de 1 position
-        entreeEnCoursNumerique = entreeEnCoursNumerique * 10;
-        // On ajoute le nouveau chiffre
-        switch (key) {
-            case '1':
-                entreeEnCoursNumerique += 1;
-                break;
-            case '2':
-                entreeEnCoursNumerique += 2;
-                break;
-
-            case '3':
-                entreeEnCoursNumerique += 3;
-                break;
-            case '4':
-                entreeEnCoursNumerique += 4;
-                break;
-            case '5':
-                entreeEnCoursNumerique += 5;
-                break;
-            case '6':
-                entreeEnCoursNumerique += 6;
-                break;
-            case '7':
-                entreeEnCoursNumerique += 7;
-                break;
-            case '8':
-                entreeEnCoursNumerique += 8;
-                break;
-            case '9':
-                entreeEnCoursNumerique += 9;
-                break;
-            default:
-                break;
-        }
+        /*
+         * % s'assure que le nouveau nombre ne dépasse pas 999 999
+         * * décale tous les chiffres existant vers la gauche pour laisser la place au nouveau chiffre
+         * (key - '0') = nouveau chiffre (le calcul fonctionne selon le code dans la table ASCII des caractères)
+         */
+        entreeEnCoursNumerique = (entreeEnCoursNumerique % 100000) * 10 + (key - '0');
 
         // On affiche le nouveau nombre
         char stringChanceRefus[32];
