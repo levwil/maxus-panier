@@ -562,7 +562,7 @@ void loop() {
                     return;
                 } else {
                     ajoutUtilisateur(gestionUtilisateurUidNouveau, ADMINISTRATEUR);
-                    Serial.print("(admin) Nouvel administrateur ajouté");
+                    Serial.println("(admin) Nouvel administrateur ajouté");
                 }
                 break;
 
@@ -576,7 +576,7 @@ void loop() {
                     return;
                 } else {
                     ajoutUtilisateur(gestionUtilisateurUidNouveau, COMMIS);
-                    Serial.print("(admin) Nouveau commis ajouté");
+                    Serial.println("(admin) Nouveau commis ajouté");
                 }
                 break;
 
@@ -716,7 +716,7 @@ void loop() {
 
         if (gestionUtilisateurSelectionne != nullptr) {
 
-            Serial.println("(admin) Carte utilisateur détectée : ");
+            Serial.print("(admin) Carte utilisateur détectée : ");
             Serial.println(gestionUtilisateurSelectionne->name);
 
             if (gestionUtilisateurSelectionne->role == COMMIS) {
@@ -816,7 +816,7 @@ void loop() {
     // Produit trouvé - Mode retrait
     if (etatDuProgramme == ADMIN_RETIRER_ITEMS) {
         if (produitScanne->count <= 0) {
-            Serial.println("(système) Produit absent du panier, impossible d'en retirer un")`;
+            Serial.println("(système) Produit absent du panier, impossible d'en retirer un");
             afficherMessageLCD("Article absent", "du panier.", "", "C - Sortir");
         } else {
             Serial.println("(système) Article retiré du panier (quantité - 1)");
@@ -838,7 +838,7 @@ void loop() {
         }
     // Produit trouvé - Mode client (ajout)
     } else {
-        Serial.println("(système) Article ajouté  du panier (quantité - 1)");
+        Serial.println("(système) Article ajouté au panier (quantité + 1)");
 
         produitScanne->count++;
 
