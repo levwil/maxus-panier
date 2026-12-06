@@ -412,6 +412,15 @@ void supprimerUtilisateur() {
     }
 }
 
+/**
+ * Déconnecter l'utilisateur et retourner au panier
+ */
+void deconnecterUtilisateur() {
+    Serial.println("(utilisateur) Déconnexion");
+    gestionUtilisateurSelectionne = nullptr;
+    afficherEcranDefaut();
+}
+
 /*
  * Fonction SETUP Arduino
  */
@@ -472,8 +481,7 @@ void loop() {
 
     // Menu commis - Sortie du menu administrateur
     if ((etatDuProgramme == MENU_COMMIS || etatDuProgramme == ADMIN_RETIRER_ITEMS) && key == 'C') {
-        Serial.println("(admin/commis) Déconnexion et sortie du panneau administrateur.");
-        afficherEcranDefaut();
+        deconnecterUtilisateur();
         return;
     }
 
@@ -541,16 +549,14 @@ void loop() {
                 if (entreeEnCoursNumerique == 0) return;
                 Serial.print("(admin) Nouvelle probabilité de refus de transaction : 1 sur ");
                 Serial.println(entreeEnCoursNumerique);
-                Serial.println("(admin) Déconnexion");
                 chance1SurXPaiementRefuse = entreeEnCoursNumerique;
-                afficherEcranDefaut();
+                deconnecterUtilisateur();
                 return;
                 break;
             // C - Annulation
             case 'C':
                 Serial.println("(admin) Modification des probabilités de refus de transaction annulée");
-                Serial.println("(admin) Déconnexion");
-                afficherEcranDefaut();
+                deconnecterUtilisateur();
                 return;
                 break;
         }
@@ -574,8 +580,7 @@ void loop() {
                 break;
 
             case 'C':
-                Serial.println("(admin) Déconnexion");
-                afficherEcranDefaut();
+                deconnecterUtilisateur();
                 return;
                 break;
 
@@ -609,8 +614,7 @@ void loop() {
                 break;
 
             case 'C':
-                Serial.println("(admin) Déconnexion");
-                afficherEcranDefaut();
+                deconnecterUtilisateur();
                 break;
 
             default:
@@ -665,9 +669,7 @@ void loop() {
                 break;
         }
 
-        gestionUtilisateurSelectionne = nullptr;
-        Serial.print("(admin) Déconnexion");
-        afficherEcranDefaut();
+        deconnecterUtilisateur();
         return;
     }
 
@@ -801,14 +803,14 @@ void loop() {
                     "C - Sortie      ");
                 etatDuProgramme = GESTION_UTILISATEUR_PRET;
             } else {
-                Serial.println("(système) Utilisateur impossible à modifier, déconnexion");
+                Serial.println("(système) Utilisateur impossible à modifier");
                 afficherMessageLCD(
                     gestionUtilisateurSelectionne->name,
                     "Gestion imposs.",
                     "",
                     "Desole");
                 delay(2000);
-                afficherEcranDefaut();
+                deconnecterUtilisateur();
             }
         } else {
             Serial.println("(admin) Nouvelle carte d'utilisateur scannée");
