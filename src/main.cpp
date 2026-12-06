@@ -581,10 +581,10 @@ void loop() {
                 break;
 
             case '3':
-                supprimerUtilisateur();
                 Serial.print("(admin) ");
                 Serial.print(gestionUtilisateurSelectionne->name);
                 Serial.println(" a été retiré de la liste des utilisateurs");
+                supprimerUtilisateur();
                 break;
 
             case 'C':
