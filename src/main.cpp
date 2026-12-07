@@ -101,9 +101,11 @@ CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
     {.nom = {'S', 't', 'e', 'p', 'h', 'a', 'n', 'e', ' ', 'P', '.'}, .uid = {0x04, 0x3F, 0x13, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR},
     {.nom = {'F', 'r', 'e', 'd', 'e', 'r', 'i', 'c', ' ', 'D', '.'}, .uid = {0x04, 0x1D, 0x6C, 0xF2, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
     {.nom = {'E', 'm', 'i', 'l', 'e', ' ', 'P', '.'}, .uid = {0x04, 0x3D, 0x05, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR},
-    {.nom = {'C', 'h', 'a', 'r', 'l', 'e', 's', ' ', 'C', '.'}, .uid = {0x04, 0x1C, 0x48, 0xD2, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR}
+    {.nom = {'C', 'h', 'a', 'r', 'l', 'e', 's', ' ', 'C', '.'}, .uid = {0x04, 0x1C, 0x48, 0xD2, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
+    {.nom = {'M', 'e', 'h', 'r', 'e', 'z', ' ', 'M', '.'}, .uid = {0x04, 0x25, 0x06, 0xD2, 0x00, 0x17, 0x90}, .role = ADMINISTRATEUR},
+    {.nom = {'A', 'n', 'd', 'r', 'e', 's', ' ', 'C', '.'}, .uid = {0x04, 0x16, 0x20, 0x12, 0x27, 0x15, 0x90}, .role = ADMINISTRATEUR}
 };
-int nbUtilisateurs = 3;
+int nbUtilisateurs = 7;
 
 Produit produits[] = {
     {.produit = FRAMBOISES, .nom = "Framboises", .prixCentimes = 599, .quantite = 0},
