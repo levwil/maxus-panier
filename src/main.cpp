@@ -93,7 +93,7 @@ constexpr uint8_t SPI_PIN_MOSI = 51;
 MFRC522 rfid(RFID_PIN_SS, RFID_PIN_RST);
 
 const byte uidCartePaiement[7] = {
-    0x5A, 0x56, 0x6B, 0xFE, 0x29, 0x41, 0x89
+    0x5A, 0xF6, 0x7A, 0xFE, 0x29, 0x41, 0x89
 };
 
 CarteUtilisateurs cartesUtilisateurs [PARAM_NB_MAX_UTILS] = {
